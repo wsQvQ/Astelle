@@ -3,6 +3,7 @@ package com.astelle.app.di
 import android.content.Context
 import androidx.room.Room
 import com.astelle.app.data.local.AstelleDatabase
+import com.astelle.app.data.local.dao.DiaryDao
 import com.astelle.app.data.local.dao.FolderDao
 import com.astelle.app.data.local.dao.HistoryDao
 import com.astelle.app.data.local.dao.NoteDao
@@ -26,6 +27,7 @@ object DatabaseModule {
                 AstelleDatabase.MIGRATION_4_5,
                 AstelleDatabase.MIGRATION_5_6,
                 AstelleDatabase.MIGRATION_6_7,
+                AstelleDatabase.MIGRATION_7_8,
             )
             // 只有**降级**才砸库（开发机装了旧包）；升级一律走真 Migration —— 数据是用户的（红线）
             .fallbackToDestructiveMigrationOnDowngrade()
@@ -42,4 +44,7 @@ object DatabaseModule {
 
     @Provides
     fun provideHistoryDao(db: AstelleDatabase): HistoryDao = db.historyDao()
+
+    @Provides
+    fun provideDiaryDao(db: AstelleDatabase): DiaryDao = db.diaryDao()
 }

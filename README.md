@@ -90,7 +90,7 @@ _平板上是深色（可选皮肤，默认仍是纸感浅色）；手机是浅�
 | UI | Jetpack Compose · Material 3（BOM 2024.10.00） |
 | 架构 | MVVM / UDF，单模块 `:app` |
 | 依赖注入 | Hilt 2.52（KSP） |
-| 数据库 | Room 2.6.1（`astelle.db`，**version 7**） |
+| 数据库 | Room 2.6.1（`astelle.db`，**version 8**） |
 | 构建 | AGP 8.13.2 · Gradle 8.13 · KSP |
 | 最低 / 目标版本 | Android 8.0（API 26） / API 36 |
 | 偏好存储 | `SharedPreferences`（零新依赖，构建离线可跑） |
@@ -111,13 +111,14 @@ cd AstelleApp
 
 ## 数据与迁移
 
-数据库 `astelle.db` 当前 **version 7**，四张表：`notes` / `folders` / `todos` / `histories`。
+数据库 `astelle.db` 当前 **version 8**，五张表：`notes` / `folders` / `todos` / `histories` / `diary_entries`。
 
 | 迁移 | 内容 |
 |---|---|
 | `MIGRATION_4_5` | `folders.isPinned` —— 文件夹置顶 |
 | `MIGRATION_5_6` | `todos` 换代表（去 `planDayId` 外键、加 `note` / `parentId` 母子项）+ 新建 `histories`；顺手清掉从未有 UI 的 `plan_days` |
 | `MIGRATION_6_7` | `notes.deletedAt` —— 回收站软删除（只加一列，老笔记自动为 NULL = 全部存活） |
+| `MIGRATION_7_8` | 新建 `diary_entries`（日记，一天一页）+ `epochDay` 唯一索引（只建表，不碰现有四表） |
 
 均为**真迁移**，老数据零损失。`DatabaseModule` 只保留了 `fallbackToDestructiveMigrationOnDowngrade()`
 （仅降级时生效，正常升级不受影响）。

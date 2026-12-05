@@ -94,12 +94,13 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
   （跨组橡皮筋限位、点行退出）；历史编辑表单管置顶/删除；母项勾选圈=**进度环**
 - 数字美学：**轻量无衬线 + tabular-nums**（衬线标题 × 克制数字）；倒计时 24sp/子项17/历史32/头条68 Light
 
-### 3.6 数据层（Room v7，真迁移红线）
+### 3.6 数据层（Room v8，真迁移红线）
 - `notes`（…/isArchived/**deletedAt**/folderId）—— `deletedAt` 非 null = 在回收站里
 - `todos`（id/title/note/isDone/dueEpochDay/**parentId**/createdAt/doneAt/sortOrder）
 - `histories`（id/title/note/startEpochDay/isPinned/sortOrder）
 - 「计划日」旧概念已删（plan_days 随 MIGRATION_5_6 退场）
 - **v6→v7** = `MIGRATION_6_7`：`ALTER TABLE notes ADD COLUMN deletedAt INTEGER`（只加列）
+- **v7→v8** = `MIGRATION_7_8`：建 `diary_entries` + `epochDay` 唯一索引（只建表；老数据一行不动）
 - ⚠️ `notes.isArchived` 从建库起**没有任何代码用**（摘要查询里那句 `isArchived = 0` 只是在过滤
   一个永远是 0 的列）。**别拿它当回收站** —— 归档 ≠ 删除，将来真做归档还得用它
 - **回收站的查询口径**：所有列表/搜索都必须带 `deletedAt IS NULL`
