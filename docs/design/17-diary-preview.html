@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astelle · 日记页原型</title>
+<style>
+:root{
+  --paper:#F9F5EF; --paper-warm:#F2ECE2; --bg:#EDE6DB; --divider:#DED4C5;
+  --ink:#232320; --ink-soft:#44443F; --muted:#7E7C76; --ghost:#AFADA6;
+  --accent:#B4651B; --mist:#F3E9DE; --glow:#F0E2D3; --danger:#B4402F;
+}
+body.dark{
+  --paper:#201C17; --paper-warm:#191510; --bg:#14100C; --divider:#3B342A;
+  --ink:#F4EDE2; --ink-soft:#DAD1C3; --muted:#A2988A; --ghost:#776E62;
+  --accent:#E0913F; --mist:#2F251A; --glow:#392B1C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+  gap:26px; padding:32px 20px; background:#1b1814;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  transition:background .3s;
+}
+.phone{
+  width:392px; height:812px; border-radius:44px; padding:10px;
+  background:#0d0b09; box-shadow:0 24px 60px rgba(0,0,0,.5); flex:0 0 auto;
+}
+.screen{
+  position:relative; width:100%; height:100%; border-radius:36px; overflow:hidden;
+  background:var(--bg); display:flex; flex-direction:column;
+  transition:background .3s;
+}
+.statusbar{
+  height:34px; flex:0 0 auto; display:flex; align-items:flex-end; justify-content:space-between;
+  padding:0 22px 4px; font-size:12px; color:var(--ink-soft); font-weight:500; letter-spacing:.2px;
+}
+.body{flex:1 1 auto; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch}
+.body::-webkit-scrollbar{width:0}
+
+/* ---------- 顶栏 ---------- */
+.head{display:flex; align-items:center; gap:10px; padding:6px 18px 2px}
+.back{
+  width:38px;height:38px;border-radius:50%;border:1px solid var(--divider);
+  display:grid;place-items:center;color:var(--ink-soft);cursor:pointer;flex:0 0 auto;
+  background:transparent; transition:background .15s;
+}
+.back:active{background:var(--paper-warm)}
+.head h1{margin:0;font-size:34px;font-weight:600;color:var(--ink);letter-spacing:-.5px;line-height:1.1}
+.head .spacer{flex:1}
+.monthnav{display:flex;align-items:center;gap:2px;color:var(--muted);font-size:13px}
+.monthnav button{
+  width:32px;height:32px;border-radius:50%;border:none;background:transparent;
+  color:var(--ink-soft);font-size:16px;cursor:pointer;
+}
+.monthnav button:active{background:var(--paper-warm)}
+
+/* ---------- 年缩略 ---------- */
+.year{display:flex;gap:5px;padding:10px 20px 4px}
+.year .m{flex:1;height:5px;border-radius:3px;background:var(--paper-warm)}
+.year .m.on{background:var(--accent);opacity:.55}
+.year .m.now{background:var(--accent);opacity:1}
+
+/* ---------- 月历 ---------- */
+.calwrap{padding:8px 18px 0}
+.weekrow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 2px 6px}
+.weekrow span{text-align:center;font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cell{
+  position:relative;aspect-ratio:1;border-radius:11px;background:var(--paper-warm);
+  display:grid;place-items:center;font-size:12px;color:var(--ghost);
+  cursor:pointer;transition:transform .12s,background .15s;
+}
+.cell.blank{background:transparent;cursor:default}
+.cell:active{transform:scale(.94)}
+.cell.has{background:var(--mist);color:var(--ink-soft);font-weight:500}
+.cell .emo{font-size:15px;line-height:1}
+.cell .num{position:absolute;top:3px;left:5px;font-size:9px;color:var(--muted);font-weight:400}
+.cell.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cell.future{color:var(--ghost);opacity:.55}
+
+/* ---------- 月报 ---------- */
+.report{margin:16px 18px 0;padding:16px;border-radius:16px;background:var(--paper)}
+.report .big{font-size:13px;color:var(--muted)}
+.report .big b{color:var(--ink);font-size:15px;font-weight:600}
+.bar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:12px 0 8px;gap:2px}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.streak{margin-top:12px;padding-top:12px;border-top:1px solid var(--divider);font-size:12px;color:var(--muted)}
+.streak b{color:var(--ink-soft);font-weight:500}
+
+/* ---------- 主按钮 ---------- */
+.cta{
+  margin:16px 18px 24px;height:46px;border-radius:23px;border:1px solid var(--accent);
+  background:transparent;color:var(--accent);font-size:14px;font-weight:500;
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+  width:calc(100% - 36px);transition:background .15s;
+}
+.cta:active{background:var(--glow)}
+
+/* ---------- 列表 ---------- */
+.list{padding:8px 18px 100px;column-count:2;column-gap:10px}
+.card{
+  break-inside:avoid;margin-bottom:10px;border-radius:14px;background:var(--paper);
+  padding:13px 13px 11px;cursor:pointer;border:1px solid transparent;
+  transition:transform .12s;
+}
+.card:active{transform:scale(.97)}
+.card .d{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.card h3{margin:6px 0 0;font-size:14px;font-weight:600;color:var(--ink);line-height:1.4}
+.card p{margin:5px 0 0;font-size:12px;color:var(--ink-soft);line-height:1.55;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- 书写态 ---------- */
+.write{padding:0 22px 110px}
+.write .date{font-size:12px;color:var(--muted);margin:10px 0 2px}
+.write input{
+  width:100%;border:none;background:transparent;outline:none;
+  font-size:22px;font-weight:600;color:var(--ink);padding:2px 0 6px;
+  font-family:inherit;
+}
+.write input::placeholder{color:var(--ghost)}
+.moods{display:flex;gap:8px;margin:6px 0 14px}
+.mood{
+  flex:1;height:40px;border-radius:12px;border:1px solid var(--divider);background:var(--paper);
+  font-size:17px;display:grid;place-items:center;cursor:pointer;transition:all .15s;
+}
+.mood.on{border-color:var(--accent);background:var(--mist)}
+.write textarea{
+  width:100%;min-height:340px;border:none;background:transparent;outline:none;resize:none;
+  font-size:15px;line-height:1.85;color:var(--ink);font-family:inherit;
+}
+.write textarea::placeholder{color:var(--ghost)}
+.write .meta{margin-top:10px;font-size:11px;color:var(--muted)}
+
+/* ---------- 底部胶囊 ---------- */
+.pill{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+  display:flex;gap:2px;padding:4px;border-radius:22px;background:var(--paper);
+  border:1px solid var(--divider);box-shadow:0 3px 14px rgba(40,30,20,.07);
+}
+.pill button{
+  border:none;background:transparent;border-radius:18px;padding:8px 20px;
+  font-size:13px;color:var(--muted);cursor:pointer;font-family:inherit;transition:all .2s;
+}
+.pill button.on{background:var(--glow);color:var(--accent);font-weight:500}
+.pill.hide{display:none}
+
+/* ---------- 侧栏说明 ---------- */
+.notes{max-width:320px;color:#cfc6ba;font-size:13px;line-height:1.9}
+.notes h2{font-size:14px;font-weight:600;color:#efe6da;margin:0 0 10px}
+.notes li{margin-bottom:7px}
+.notes code{background:#2b2620;padding:1px 5px;border-radius:4px;font-size:12px}
+.toggle{
+  padding:8px 16px;border-radius:20px;border:1px solid #3a342c;background:transparent;
+  color:#cfc6ba;font-size:12px;cursor:pointer;margin-top:14px;font-family:inherit;
+}
+@media (max-width:860px){ .notes{display:none} }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="screen">
+    <div class="statusbar"><span id="clock">20:56</span><span>▮▮▮ ⌁</span></div>
+    <div class="body" id="body"></div>
+    <div class="pill" id="pill"></div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>Astelle · 日记页原型</h2>
+  <ul>
+    <li>底部胶囊切 <b>日历 / 列表</b>（和「编辑｜预览」同款）</li>
+    <li>点格子或卡片进 <b>书写态</b>，返回回原态</li>
+    <li>格子：浅底=写过 · 小表情=当天心情 · 橙圈=今天</li>
+    <li>心情五档：开心 / 还行 / 平淡 / 难过 / 生气，<b>不选也能写</b></li>
+    <li>月报：篇数 · 字数 · 心情比例 · 连续天数</li>
+  </ul>
+  <button class="toggle" onclick="document.body.classList.toggle('dark')">切换 浅色 / 深色</button>
+</div>
+
+<script>
+const MOODS = [
+  {key:'happy', emo:'😊', name:'开心', color:'#B4651B'},
+  {key:'ok',    emo:'🙂', name:'还行', color:'#C99A5F'},
+  {key:'calm',  emo:'😐', name:'平淡', color:'#BFAE94'},
+  {key:'sad',   emo:'😢', name:'难过', color:'#8FA0AE'},
+  {key:'angry', emo:'😠', name:'生气', color:'#B4402F'},
+];
+const moodMap = Object.fromEntries(MOODS.map(m => [m.key, m]));
+
+// 2026 年 12 月，今天 5 号
+const TODAY = 5;
+const ENTRIES = {
+  1:{mood:'ok',   title:'把回收站做完了', body:'长按闪两次的根因找到了，是一个 600ms 的动画同时管了选中和按压。改完顺手把转场也换了。'},
+  2:{mood:'calm', title:'',            body:'没什么想写的，就记一句：今天很安静。'},
+  3:{mood:'happy',title:'原型终于通了', body:'日历格子用表情当心情，远看是一片暖色，近看能认出那天是高兴还是丧。'},
+  4:{mood:'sad',  title:'有点累',      body:'连着熬了几天，脑子像被糊住。晚上没写代码，翻了会儿书。'},
+  5:{mood:'ok',   title:'',            body:'碎片时间写两行也算写了。'},
+};
+const MONTHS_ON = [1,3,4,5,6,7,9,10,11,12]; // 年缩略：写过东西的月份
+const CUR_MONTH = 12;
+
+let state = { tab:'cal', writing:null };
+const body = document.getElementById('body');
+const pill = document.getElementById('pill');
+
+function daysInMonth(y, m){ return new Date(y, m, 0).getDate(); }
+function firstWeekday(y, m){ return (new Date(y, m-1, 1).getDay() + 6) % 7; } // 周一=0
+
+function head(title, right){
+  return `<div class="head">
+    <button class="back" onclick="backAction()">‹</button>
+    <h1>${title}</h1>
+    <span class="spacer"></span>
+    ${right||''}
+  </div>`;
+}
+
+function renderCalendar(){
+  const y = 2026, m = CUR_MONTH;
+  const pad = firstWeekday(y, m);
+  const total = daysInMonth(y, m);
+
+  let cells = '';
+  for (let i=0;i<pad;i++) cells += '<div class="cell blank"></div>';
+  for (let d=1; d<=total; d++){
+    const e = ENTRIES[d];
+    const cls = ['cell'];
+    if (e) cls.push('has');
+    if (d === TODAY) cls.push('today');
+    if (d > TODAY) cls.push('future');
+    const mood = e && e.mood ? moodMap[e.mood] : null;
+    const inner = mood
+      ? `<span class="emo">${mood.emo}</span>`
+      : `<span>${d}</span>`;
+    cells += `<div class="${cls.join(' ')}" onclick="openWrite(${d})">
+        ${e ? `<span class="num">${d}</span>` : ''}${inner}</div>`;
+  }
+
+  // 月报
+  const list = Object.values(ENTRIES);
+  const chars = list.reduce((s,e)=> s + e.body.length, 0);
+  const counts = {};
+  list.forEach(e => { if (e.mood) counts[e.mood] = (counts[e.mood]||0) + 1; });
+  const bar = MOODS.filter(mo => counts[mo.key]).map(mo =>
+    `<i style="flex:${counts[mo.key]};background:${mo.color}"></i>`).join('');
+  const legend = MOODS.filter(mo => counts[mo.key]).map(mo =>
+    `<span><i style="background:${mo.color}"></i>${mo.name} ${counts[mo.key]}</span>`).join('');
+
+  const yearBar = Array.from({length:12}, (_,i) => {
+    const n = i+1;
+    const on = MONTHS_ON.includes(n) ? 'on' : '';
+    const now = n === CUR_MONTH ? 'now' : '';
+    return `<div class="m ${on} ${now}"></div>`;
+  }).join('');
+
+  body.innerHTML = `
+    ${head('日记', `<div class="monthnav"><span>2026 年 12 月</span>
+      <button>‹</button><button>›</button></div>`)}
+    <div class="year">${yearBar}</div>
+    <div class="calwrap">
+      <div class="weekrow"><span>一</span><span>二</span><span>三</span><span>四</span>
+        <span>五</span><span>六</span><span>日</span></div>
+      <div class="grid">${cells}</div>
+    </div>
+    <div class="report">
+      <div class="big">这个月 <b>${list.length} 篇</b> · <b>${chars.toLocaleString()} 字</b></div>
+      <div class="bar">${bar}</div>
+      <div class="legend">${legend}</div>
+      <div class="streak">连续 <b>5 天</b> · 最长 <b>12 天</b></div>
+    </div>
+    <button class="cta" onclick="openWrite(${TODAY})">✎ 写今天</button>
+  `;
+}
+
+function renderList(){
+  const items = Object.keys(ENTRIES).map(Number).sort((a,b)=>b-a);
+  const cards = items.map(d => {
+    const e = ENTRIES[d];
+    const mo = e.mood ? moodMap[e.mood] : null;
+    const title = e.title || e.body.slice(0, 12);
+    return `<div class="card" onclick="openWrite(${d})">
+      <div class="d">12月${d}日 ${mo ? mo.emo : ''}</div>
+      <h3>${title}</h3>
+      <p>${e.body}</p>
+    </div>`;
+  }).join('');
+  body.innerHTML = `${head('日记')}<div class="list">${cards}</div>`;
+}
+
+function openWrite(day){
+  state.writing = day;
+  const e = ENTRIES[day] || {mood:null, title:'', body:''};
+  const moodBtns = MOODS.map(mo =>
+    `<button class="mood ${e.mood===mo.key?'on':''}" onclick="setMood('${mo.key}',this)">${mo.emo}</button>`).join('');
+  body.innerHTML = `
+    ${head('12月' + day + '日')}
+    <div class="write">
+      <div class="date">12月${day}日 · 周六 · ${day===TODAY?'今天':'已写'}</div>
+      <input id="t" placeholder="标题（可以不写）" value="${e.title}">
+      <div class="moods">${moodBtns}</div>
+      <textarea id="c" placeholder="今天怎么样？">${e.body}</textarea>
+      <div class="meta"><span id="wc">${e.body.length}</span> 字 · 自动保存</div>
+    </div>`;
+  const ta = document.getElementById('c');
+  ta.addEventListener('input', () => {
+    document.getElementById('wc').textContent = ta.value.length;
+    ENTRIES[day] = {
+      mood: ENTRIES[day]?.mood || null,
+      title: document.getElementById('t').value,
+      body: ta.value,
+    };
+  });
+  pill.classList.add('hide');
+}
+
+function setMood(key, el){
+  const day = state.writing;
+  if (!ENTRIES[day]) ENTRIES[day] = {mood:null, title:'', body:''};
+  ENTRIES[day].mood = (ENTRIES[day].mood === key) ? null : key;
+  [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+  if (ENTRIES[day].mood) el.classList.add('on');
+}
+
+function backAction(){
+  if (state.writing !== null){ state.writing = null; render(); }
+  else { /* 真实 App 里这里是关浮层卡回首页 */ alert('原型：这里会收起日记卡，回首页编辑器'); }
+}
+
+function render(){
+  pill.classList.remove('hide');
+  pill.innerHTML = `
+    <button class="${state.tab==='cal'?'on':''}" onclick="state.tab='cal';render()">日历</button>
+    <button class="${state.tab==='list'?'on':''}" onclick="state.tab='list';render()">列表</button>`;
+  state.tab === 'cal' ? renderCalendar() : renderList();
+}
+
+(function tick(){
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  setTimeout(tick, 20000);
+})();
+
+render();
+</script>
+</body>
+</html>
