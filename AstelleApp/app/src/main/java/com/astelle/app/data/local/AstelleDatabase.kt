@@ -24,7 +24,8 @@ import com.astelle.app.data.local.entity.TodoEntity
     // v5：folders.isPinned（文件夹置顶，④）。
     // v6：todos 重建（去 planDayId 外键，加 note/parentId 母子项）+ 新增 histories（历史正计时）
     //     —— 14 号计划。**真 Migration**，从 v5 起就不允许清库（数据是用户的）。
-    version = 6,
+    // v7：notes.deletedAt（回收站软删除）。只加一列，不动任何数据。
+    version = 7,
     exportSchema = false,
 )
 abstract class AstelleDatabase : RoomDatabase() {
@@ -92,6 +93,18 @@ abstract class AstelleDatabase : RoomDatabase() {
 
                 // plan_days：从 v4 存在但从未有 UI 入口（无用户数据可言），随 v6 退场
                 db.execSQL("DROP TABLE IF EXISTS plan_days")
+            }
+        }
+
+        /**
+         * v6→v7：notes 加 `deletedAt`（回收站）。
+         *
+         * 只加一列、可空、不动现有行 —— 老笔记的 `deletedAt` 自动是 NULL，
+         * 也就是「全部正常存活」，这正是想要的结果。
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN deletedAt INTEGER")
             }
         }
     }

@@ -28,10 +28,13 @@
 - 构建（Git Bash / 本机 2026-12-05 实测 19s 通过）：
   `cd AstelleApp && export JAVA_HOME="E:/Android/android-studio-2025.1.3.7-windows/android-studio/jbr" && ./gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain`
   ⚠️ **workdir 必须 = `E:\AIstudio\Astelle\AstelleApp`**；离线禁新依赖（查 `~/.gradle/caches/modules-2`）
-- 真机：平板 `7b819b63`（USB，小米平板 6 Pro，**2880×1800**，density 334）/ 手机 `ea71b5ff`；
+- 真机：平板 `7b819b63`（USB，小米平板 6 Pro，**2880×1800**，density 334）/
+  手机 `5b177f6`（小米 11，**1080×2400**，density 420，Android 12）/ 手机 `ea71b5ff`（旧）；
   adb = `C:\Users\wsQ\AppData\Local\Android\Sdk\platform-tools\adb.exe`
   （Git Bash 下 `$env:LOCALAPPDATA` 不存在，用上面对应的绝对路径）；
-  **换包 uninstall+install**（`install -r` 跑旧码）；设备不在线时别硬试，报告里说明让用户自装
+  **换包 uninstall+install**（`install -r` 跑旧码）—— **但验证数据库迁移时必须 `install -r`**，
+  卸载会把要迁移的数据一起清掉，那就等于没测；
+  设备不在线时别硬试，报告里说明让用户自装
 - git：仓库级代理 `127.0.0.1:10809`；push 成功标志 = 输出含 `-> main`；**干完就推**
 - 搜索：web_search 工具没 key 用不了；Exa 直连（pwsh `Invoke-RestMethod`，key 见 07，不进 git）
 - 读写规矩：read 工具读、edit/write 改；**每个工作段内文件要先 read 才能 edit**（FS 守卫，例行重读别嫌烦）；
@@ -91,13 +94,25 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
   （跨组橡皮筋限位、点行退出）；历史编辑表单管置顶/删除；母项勾选圈=**进度环**
 - 数字美学：**轻量无衬线 + tabular-nums**（衬线标题 × 克制数字）；倒计时 24sp/子项17/历史32/头条68 Light
 
-### 3.6 数据层（Room v6，真迁移红线）
+### 3.6 数据层（Room v7，真迁移红线）
+- `notes`（…/isArchived/**deletedAt**/folderId）—— `deletedAt` 非 null = 在回收站里
 - `todos`（id/title/note/isDone/dueEpochDay/**parentId**/createdAt/doneAt/sortOrder）
 - `histories`（id/title/note/startEpochDay/isPinned/sortOrder）
-- `notes`/`folders` 不动；「计划日」旧概念已删（plan_days 随 MIGRATION_5_6 退场）
+- 「计划日」旧概念已删（plan_days 随 MIGRATION_5_6 退场）
+- **v6→v7** = `MIGRATION_6_7`：`ALTER TABLE notes ADD COLUMN deletedAt INTEGER`（只加列）
+- ⚠️ `notes.isArchived` 从建库起**没有任何代码用**（摘要查询里那句 `isArchived = 0` 只是在过滤
+  一个永远是 0 的列）。**别拿它当回收站** —— 归档 ≠ 删除，将来真做归档还得用它
+- **回收站的查询口径**：所有列表/搜索都必须带 `deletedAt IS NULL`
+  （`NoteDao.observeSummaries` 已带；漏一处 = 删掉的笔记从抽屉里爬回来）
+- **两条删除路径，别混**：`delete()` = 软删（打时间戳、**不清图**）；
+  `deleteForever()` = 硬删（删行 + 清 `files/images/` 副本，只删 app 副本不动相册）。
+  空白草稿的自动清理（`HomeViewModel.persist` 的 blank 分支）走**硬删**
+- 图片清理时机：格式是「先算路径 → 再删行 → 再删图」，顺序反了图就成孤儿
 - `TaskLogic`（domain/logic）= 纯逻辑核：天数口径（当天=0/过期=负）、母子级联（全勾→母自动勾、
   母勾→全跟）、排序（过期→今天→未来→无截止沉底；历史=置顶→sortOrder→天数）、周年滚动。
-  **133 测全绿**（TaskLogicTest 12 条是本场加的）
+- `TrashLogic`（domain/logic）= 回收站保留期口径（30 天、cutoff、剩余天数），纯算术不吃时区
+- **测力**：133 JVM 单测（+8 条 TrashLogic）+ **7 条真机插桩**（`androidTest/NoteTrashDaoTest`，
+  钉住 `deletedAt IS NULL` 这些 SQL 口径 —— JVM 测不到 SQL，这条必须插桩）
 
 ### 3.7 皮肤与大屏（10-12 之后落地，10-12 的手册没写）
 
@@ -124,7 +139,7 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
 同时在真机上抓了新截图（`docs/screenshots/tablet-*.png`），并记下两个新发现：大屏限宽不统一、
 抽屉坞「AI」按钮错跳日记页。
 
-## 5. 坑账（34 条血泪，压缩后最贵的资产）
+## 5. 坑账（35 条血泪，压缩后最贵的资产）
 
 **渲染**：1 透明黑渐变穿灰（用色.copy(alpha=0)）· 2 token 桥别拆 · 3 中文行盒 CenteredLineHeight
 （Type.kt）· 4 SurfaceFloat 浓度是试出来的
@@ -150,26 +165,39 @@ record 里 drawContent 要显式 receiver；withTransform 是双 lambda
 34 Git Bash 里 `$env:LOCALAPPDATA` / `$env:JAVA_HOME` 不生效（那是 PowerShell 语法），
 用绝对路径；另外 `find … -exec/-print` 配 `xargs` 会报 "environment is too large for exec"，
 用 `env -i PATH=/usr/bin:/bin bash -c '…'` 清环境跑，或者直接用 Grep/Glob 工具
+**12-05 增补（小米 11 实测）**：35 **`INJECT_EVENTS` 被拒** —— 小米新机上「USB调试（安全设置）」
+没开时，`input tap / input text / input keyevent` 全部抛 `SecurityException: Injecting to another
+application requires INJECT_EVENTS permission`，但 `monkey` 启动应用、`adb install`、`screencap`
+都正常。判断"能不能驱动 UI"先跑一次 `input touchscreen tap`，别等脚本写完才发现。
+**没有注入权时怎么验 UI 逻辑**：走 `adb install` 测试 APK + `am instrument -e class …`
+跑插桩测试（要真机真 SQLite 的口径全塞这里）；`connectedDebugAndroidTest` 任务在**离线**下会挂
+（缺 `com.android.tools.utp:android-test-plugin-host-additional-test-output` 缓存），绕过它手动跑
 
-## 6. 当前状态（2026-12-05 实测校订）
+## 6. 当前状态（2026-12-05 深夜）
 
-**工程可跑**：`testDebugUnitTest + assembleDebug` 离线 19s 通过 · **133 测全绿 0 失败** ·
-APK 19.7 MB · 平板真机（`7b819b63`）装上后编辑器 / 计划页 / 设置页 / 侧栏 / 工具栏逐页看过，无排版异常。
+**工程可跑**：`testDebugUnitTest + assembleDebug` 离线通过 · **141 JVM 单测全绿 0 失败**
+（133 + 8 条 TrashLogic）· **7 条真机插桩全绿**（`NoteTrashDaoTest`）· APK 19.7 MB。
+**数据库已是 v7**：在小米 11（`5b177f6`）上用**覆盖安装**实测过 v6→v7，三篇笔记 + 分类 +
+置顶/收藏标记全部无损，`PRAGMA user_version = 7`、`notes.deletedAt` 列已就位。
 **发布版本仍是 1.20.1（code 12001）**，release 无签名配置、`isMinifyEnabled=false` —— 打不出可发布包。
-**文档已对齐**（本场）：README 与 `04-dev-gaps.md` 按代码实测重写（旧版说 DB v4 / 60 测 / 导出待做 / 计划与设置占位，全错）。
+
+**本场交付（12-05）**：① 文档全量校订（README / 04 / 本手册）② **回收站**（软删除 + 30 天 + 设置页二级屏）。
+回收站细节：入口只在 设置 › 编辑与数据 › 回收站；行尾显示「N 篇 · 30 天后自动清理」；
+列表点行 = 恢复（回原分类、不动 `updatedAt`），右缘 = 彻底删除（二次确认），底部 = 清空；
+到期清理在 App 启动与进页面时各扫一次。**待用户验收**（我这台手机没开注入权限，点不了屏）。
 
 **在逃（按建议顺序）**：
-1. **回收站 / 软删除** —— 现在删笔记是硬删除，删了就是真没了（数据安全，最该先做）
-2. **发布套件** —— signingConfig + proguard + 1.21.0 + 长图压测
-3. **日记页** —— 只剩 49 行占位，数据层为零（`docs/ui/03` 有三套 SVG 方案待选）
-4. 大屏限宽统一 —— 设置页 / 计划页补内容限宽（编辑器已有 880dp）
-5. 🐛 抽屉坞「AI」按钮错跳日记页（`DrawerSheet.kt:676`）
-6. ⑪ v3 插入扩展：拍照 / 音频（现为假占位 `[音频]()`）/ 网址卡片
-7. 三个巨型文件拆分（PlansScreen 1691 / DrawerSheet 1282 / HomeScreen 1148）
-8. 玻璃材质归档分支（`archive/glass-material-20261011`，要接回先修 blur 与 bleed 两坑）
-9. 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
+1. **发布套件** —— signingConfig + proguard + 1.21.0 + 长图压测
+2. **日记页** —— 只剩 49 行占位，数据层为零（`docs/ui/03` 有三套 SVG 方案待选）
+3. 大屏限宽统一 —— 设置页 / 计划页补内容限宽（编辑器已有 880dp）
+4. 🐛 抽屉坞「AI」按钮错跳日记页（`DrawerSheet.kt:676`）
+5. ⑪ v3 插入扩展：拍照 / 音频（现为假占位 `[音频]()`）/ 网址卡片
+6. 三个巨型文件拆分（PlansScreen 1691 / DrawerSheet 1282 / HomeScreen 1148）
+7. 玻璃材质归档分支（`archive/glass-material-20261011`，要接回先修 blur 与 bleed 两坑）
+8. 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
 
-**数据安全红线**：DB v6 真迁移已上（4→5→6），用户老数据零损失；**别再引入任何 destructive 回退**。
+**数据安全红线**：DB v7 真迁移已上（4→5→6→7），用户老数据零损失；**别再引入任何 destructive 回退**。
+删除一律先进回收站（除了空白草稿）。
 
 ## 7. 命令速查（Git Bash 版，2026-12-05 逐条跑通过）
 

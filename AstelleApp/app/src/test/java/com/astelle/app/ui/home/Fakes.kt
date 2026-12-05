@@ -1,8 +1,10 @@
 package com.astelle.app.ui.home
 
+import com.astelle.app.domain.logic.TrashLogic
 import com.astelle.app.domain.model.Folder
 import com.astelle.app.domain.model.Note
 import com.astelle.app.domain.model.NoteSummary
+import com.astelle.app.domain.model.TrashSummary
 import com.astelle.app.domain.repository.FolderRepository
 import com.astelle.app.domain.repository.NoteRepository
 import kotlinx.coroutines.flow.Flow
@@ -17,10 +19,29 @@ import kotlinx.coroutines.flow.map
 internal class FakeNoteRepository : NoteRepository {
 
     val stored = LinkedHashMap<String, Note>()
+
+    /** id → 删除时刻。和真实库的 `deletedAt` 语义一致：有值 = 在回收站里 */
+    val trashed = LinkedHashMap<String, Long>()
+
     private val summaries = MutableStateFlow<List<NoteSummary>>(emptyList())
+    private val trashFlow = MutableStateFlow<List<TrashSummary>>(emptyList())
 
     private fun publish() {
-        summaries.value = stored.values.map { it.toSummary() }
+        // 回收站里的不进气（和 SQL 的 deletedAt IS NULL 同一个口径）
+        summaries.value = stored.values.filter { it.id !in trashed }.map { it.toSummary() }
+        trashFlow.value = trashed.entries
+            .sortedByDescending { it.value }
+            .mapNotNull { (id, at) ->
+                stored[id]?.toSummary()?.let {
+                    TrashSummary(
+                        id = it.id,
+                        title = it.title,
+                        snippet = it.snippet,
+                        charCount = it.charCount,
+                        deletedAt = at,
+                    )
+                }
+            }
     }
 
     override fun observeSummaries(query: String): Flow<List<NoteSummary>> =
@@ -43,8 +64,49 @@ internal class FakeNoteRepository : NoteRepository {
     }
 
     override suspend fun delete(id: String) {
+        // 软删：幂等，已删除的不刷新时间戳（和 SQL 里 deletedAt IS NULL 守卫一致）
+        if (id in stored && id !in trashed) {
+            trashed[id] = System.currentTimeMillis()
+            publish()
+        }
+    }
+
+    override suspend fun deleteForever(id: String) {
         stored.remove(id)
+        trashed.remove(id)
         publish()
+    }
+
+    override fun observeTrash(): Flow<List<TrashSummary>> = trashFlow
+
+    override fun observeTrashCount(): Flow<Int> = trashFlow.map { it.size }
+
+    override suspend fun restore(id: String) {
+        if (trashed.remove(id) != null) publish()
+    }
+
+    override suspend fun purge(id: String) {
+        if (trashed.remove(id) != null) {
+            stored.remove(id)
+            publish()
+        }
+    }
+
+    override suspend fun purgeAll() {
+        trashed.keys.toList().forEach { stored.remove(it) }
+        trashed.clear()
+        publish()
+    }
+
+    override suspend fun purgeExpired(now: Long): Int {
+        val cutoff = TrashLogic.cutoffMillis(now)
+        val expired = trashed.filterValues { it < cutoff }.keys.toList()
+        expired.forEach {
+            stored.remove(it)
+            trashed.remove(it)
+        }
+        if (expired.isNotEmpty()) publish()
+        return expired.size
     }
 
     override suspend fun togglePinned(id: String) {

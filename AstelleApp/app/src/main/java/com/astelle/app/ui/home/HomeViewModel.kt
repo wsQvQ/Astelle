@@ -368,7 +368,10 @@ class HomeViewModel @Inject constructor(
             val existing = activeNote
             if (existing != null) {
                 if (blank) {
-                    noteRepository.delete(existing.id)
+                    // 空白草稿的自动清理必须**真删**，不能进回收站：
+                    // 否则用户选中全文删掉再改主意，回收站里就多一篇「无标题 0 字」的
+                    // 空壳，攒几天全是垃圾。（2026-12-05 加回收站时特意分出来的两条路）
+                    noteRepository.deleteForever(existing.id)
                     activeNote = null
                     _uiState.update {
                         it.copy(

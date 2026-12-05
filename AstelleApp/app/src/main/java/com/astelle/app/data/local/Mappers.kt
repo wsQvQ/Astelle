@@ -9,6 +9,7 @@ import com.astelle.app.domain.model.History
 import com.astelle.app.domain.model.Note
 import com.astelle.app.domain.model.NoteSummary
 import com.astelle.app.domain.model.Todo
+import com.astelle.app.domain.model.TrashSummary
 import java.time.LocalDate
 
 fun NoteEntity.toDomain(): Note = Note(
@@ -49,6 +50,14 @@ fun NoteSummaryRow.toDomain(): NoteSummary = NoteSummary(
     isFavorite = isFavorite,
     isArchived = isArchived,
     folderId = folderId,
+)
+
+fun TrashSummaryRow.toDomain(): TrashSummary = TrashSummary(
+    id = id,
+    title = title,
+    snippet = snippet,
+    charCount = charCount,
+    deletedAt = deletedAt,
 )
 
 fun TodoEntity.toDomain(): Todo = Todo(

@@ -363,7 +363,7 @@ fun HomeRoute(
         GlassAlertDialog(
             onDismissRequest = { viewModel.onEvent(HomeUiEvent.CancelDelete) },
             title = { Text("删除这篇笔记？", fontSize = 16.sp) },
-            text = { Text("删除后无法恢复。") },
+            text = { Text("会先放进回收站，30 天内可以在「设置 › 回收站」里找回。") },
             confirmButton = {
                 TextButton(onClick = { viewModel.onEvent(HomeUiEvent.ConfirmDelete) }) {
                     Text("删除", color = Danger)

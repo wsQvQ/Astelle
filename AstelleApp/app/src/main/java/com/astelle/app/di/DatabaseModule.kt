@@ -22,7 +22,11 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AstelleDatabase =
         Room.databaseBuilder(context, AstelleDatabase::class.java, AstelleDatabase.NAME)
-            .addMigrations(AstelleDatabase.MIGRATION_4_5, AstelleDatabase.MIGRATION_5_6)
+            .addMigrations(
+                AstelleDatabase.MIGRATION_4_5,
+                AstelleDatabase.MIGRATION_5_6,
+                AstelleDatabase.MIGRATION_6_7,
+            )
             // 只有**降级**才砸库（开发机装了旧包）；升级一律走真 Migration —— 数据是用户的（红线）
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()

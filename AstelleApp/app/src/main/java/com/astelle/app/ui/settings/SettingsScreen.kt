@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
@@ -43,9 +45,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +65,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.astelle.app.BuildConfig
 import com.astelle.app.data.settings.ColorMode
 import com.astelle.app.data.settings.ImageQuality
@@ -91,6 +96,17 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
+    // 设置页内的二级屏：回收站（2026-12-05）。不占新的导航目的地，
+    // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
+    var showTrash by rememberSaveable { mutableStateOf(false) }
+    if (showTrash) {
+        TrashPage(onBack = { showTrash = false })
+        return
+    }
+    // 和回收站二级屏共用同一个 ViewModel 实例，这里只要篇数当副标
+    val trashViewModel: TrashViewModel = hiltViewModel()
+    val trashCount by trashViewModel.count.collectAsState()
+
     val colors = LocalAstelleColors.current
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
@@ -289,6 +305,26 @@ fun SettingsScreen(
                         }
                     },
                 )
+                // 回收站（2026-12-05）：删除的笔记先来这里放 30 天。
+                // 入口只放设置页 —— 低频工具，不值得占抽屉坞或 chip 行
+                SettingRow(
+                    icon = Icons.Outlined.RestoreFromTrash,
+                    title = "回收站",
+                    subtitle = if (trashCount == 0) {
+                        "暂无内容 · 删除的笔记在这里放 30 天"
+                    } else {
+                        "$trashCount 篇 · 30 天后自动清理"
+                    },
+                    onClick = { showTrash = true },
+                    trailing = {
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = Muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
             }
 
             // ── 关于 ──
@@ -335,7 +371,7 @@ private fun ImageQuality.subtitle(): String = when (this) {
 
 /** 无涟漪圆钮（和抽屉/工具栏同一手感口径），浅色圆钮不裸奔；按压 0.94 触觉微缩 */
 @Composable
-private fun QuietIconBtn(
+internal fun QuietIconBtn(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     desc: String,
     onClick: () -> Unit,

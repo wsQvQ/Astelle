@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.astelle.app.data.local.NoteSummaryRow
+import com.astelle.app.data.local.TrashSummaryRow
 import com.astelle.app.data.local.entity.NoteEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -41,6 +42,7 @@ interface NoteDao {
                folderId
         FROM notes
         WHERE isArchived = 0
+          AND deletedAt IS NULL
           AND (
                 :query = ''
                 OR title LIKE '%' || :query || '%' ESCAPE '\'
@@ -50,6 +52,72 @@ interface NoteDao {
         """
     )
     fun observeSummaries(query: String): Flow<List<NoteSummaryRow>>
+
+    /**
+     * 回收站列表：同样是**摘要投影**，绝不 `SELECT *`（正文可能几十万字）。
+     * 按删除时间倒序 —— 刚删的排最前，符合「我刚删错了快给我」的直觉。
+     */
+    @Query(
+        """
+        SELECT id,
+               title,
+               substr(content, 1, 280) AS snippet,
+               length(content) AS charCount,
+               deletedAt
+        FROM notes
+        WHERE deletedAt IS NOT NULL
+        ORDER BY deletedAt DESC
+        """
+    )
+    fun observeTrash(): Flow<List<TrashSummaryRow>>
+
+    /** 回收站里的篇数（设置页那一行的副标用） */
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NOT NULL")
+    fun observeTrashCount(): Flow<Int>
+
+    /**
+     * 软删除：只打时间戳，**不动行、不清图**。
+     *
+     * `deletedAt IS NULL` 这个条件让重复删除变成空操作（幂等）：
+     * 已经进回收站的笔记再删一次，删除时间不会被刷新，30 天倒计时也不会被续命。
+     */
+    @Query("UPDATE notes SET deletedAt = :now WHERE id = :id AND deletedAt IS NULL")
+    suspend fun softDelete(id: String, now: Long)
+
+    /** 恢复：清掉时间戳即回原位（`folderId` 一直没动过，所以自动回原分类） */
+    @Query("UPDATE notes SET deletedAt = NULL WHERE id = :id")
+    suspend fun restore(id: String)
+
+    /** 彻底删除单条（回收站里点「彻底删除」） */
+    @Query("DELETE FROM notes WHERE id = :id AND deletedAt IS NOT NULL")
+    suspend fun deleteTrashedById(id: String)
+
+    /** 清空回收站 */
+    @Query("DELETE FROM notes WHERE deletedAt IS NOT NULL")
+    suspend fun deleteAllTrashed()
+
+    /**
+     * 到期的 id 列表 —— **只取 id，不取正文**。
+     *
+     * 到期清理要连带清图片，但算图片路径得看正文。若这里直接返回整行，
+     * 一堆长笔记的全文会一起挤进 CursorWindow（约 2MB）→ 崩。
+     * 所以分两步：先拿 id，再逐条 [contentOf]（单行读取，和原来删一篇的代价一样）。
+     */
+    @Query("SELECT id FROM notes WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
+    suspend fun trashedIdsBefore(cutoff: Long): List<String>
+
+    /** 单条正文（清图用）。单行读取，不构成 CursorWindow 风险 */
+    @Query("SELECT content FROM notes WHERE id = :id LIMIT 1")
+    suspend fun contentOf(id: String): String?
+
+    /**
+     * 只取删除时间戳（不碰正文）。
+     *
+     * 保存前用来判断这篇是不是正躺在回收站里：`@Insert(REPLACE)` 是整行覆盖，
+     * 会把 `deletedAt` 抹成 NULL —— 等于让一篇已删除的笔记凭空复活。
+     */
+    @Query("SELECT deletedAt FROM notes WHERE id = :id LIMIT 1")
+    suspend fun deletedAtOf(id: String): Long?
 
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): NoteEntity?
