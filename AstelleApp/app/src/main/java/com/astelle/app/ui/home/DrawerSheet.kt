@@ -708,8 +708,6 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 全项目动效共用这一条（已收到 `ui/theme/Motion.kt`，这里只留 import） */
-
 /**
  * 一个分类容器：组头 + 组内条目拼成**一张**卡。
  *
