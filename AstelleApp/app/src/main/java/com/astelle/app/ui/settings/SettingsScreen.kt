@@ -110,6 +110,7 @@ fun SettingsScreen(
     // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
     var showTrash by rememberSaveable { mutableStateOf(false) }
 
+
     // 二级屏转场：**新页不透明滑入、旧页原地不动不淡出**。
     //
     // 之前是「两页都做局部位移 + 交叉淡化」，中间帧必然出现两个页面的文字
@@ -121,6 +122,11 @@ fun SettingsScreen(
     val stateHolder = rememberSaveableStateHolder()
     AnimatedContent(
         targetState = showTrash,
+        // ⚠️ 这层不透明底色是必须的（2026-12-05 抓帧揪出）：
+        // 新页只滑 1/4 宽，旧页在退出时并不会一直陪着（`ExitTransition.None` 下它早早退场），
+        // 于是返回时屏幕右边那一条会露出**下面的编辑器**（压暗成灰色）——
+        // 用户看到的就是「返回时最右边闪一下灰条」。刷一层纸色，露出来的地方就还是纸。
+        modifier = Modifier.fillMaxSize().background(PaperWarm),
         transitionSpec = {
             val slide = tween<IntOffset>(280, easing = BrandCurve)
             if (targetState) {

@@ -1,6 +1,7 @@
 package com.astelle.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -1056,7 +1057,10 @@ private fun NoteItem(
         label = "noteRowPress",
     )
 
-    Box(modifier) {
+    // `animateContentSize`：切视图时同一篇笔记会在「完整卡（标题+摘要+日期）」和
+    // 「容器内的标题行」之间换装，高度是跳变的。animateItem 只管**位置**，不管**尺寸**，
+    // 所以补这一层 —— 卡片是"缩下去"的，不是"啪"一下变矮（2026-12-05 用户提）。
+    Box(modifier.animateContentSize(animationSpec = tween(220, easing = BrandCurve))) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1174,7 +1178,12 @@ private fun NoteItem(
 
         GlassMenu(
             expanded = menuOpen,
-            onDismissRequest = { menuOpen = false; moving = false },
+            // 点菜单外面时**逐层退**，不是一刀关掉（2026-12-05 用户指出）：
+            // 现在停在「移动到分类」这一层，点外面应该退回主菜单，
+            // 而不是把整个菜单收掉 —— 那样用户刚点进来的上下文就没了。
+            onDismissRequest = {
+                if (moving) moving = false else menuOpen = false
+            },
         ) {
             if (moving) {
                 MenuRow(

@@ -134,6 +134,28 @@ body{
 .write textarea::placeholder{color:var(--ghost)}
 .write .meta{margin-top:10px;font-size:11px;color:var(--muted)}
 
+/* ---------- 阅读态：渲染后的 Markdown ---------- */
+.editbtn{
+  border:1px solid var(--divider);background:transparent;color:var(--accent);
+  border-radius:16px;padding:6px 14px;font-size:12px;cursor:pointer;font-family:inherit;
+}
+.editbtn:active{background:var(--glow)}
+.moodchip{
+  display:inline-flex;align-items:center;gap:6px;margin:2px 0 12px;
+  padding:5px 12px;border-radius:14px;background:var(--mist);
+  font-size:12px;color:var(--ink-soft);
+}
+.md{font-size:15px;line-height:1.85;color:var(--ink)}
+.md h1{font-size:20px;margin:10px 0 8px;font-weight:600}
+.md h2{font-size:17px;margin:14px 0 6px;font-weight:600}
+.md h3{font-size:15px;margin:12px 0 4px;font-weight:600;color:var(--ink-soft)}
+.md p{margin:6px 0}
+.md ul{margin:6px 0;padding-left:20px}
+.md li{margin:3px 0}
+.md blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:2px solid var(--divider);color:var(--muted)}
+.md code{background:var(--paper-warm);padding:1px 5px;border-radius:4px;font-family:ui-monospace,monospace;font-size:13px}
+.md hr{border:none;border-top:1px solid var(--divider);margin:14px 0}
+
 /* ---------- 底部胶囊 ---------- */
 .pill{
   position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
@@ -194,9 +216,9 @@ const moodMap = Object.fromEntries(MOODS.map(m => [m.key, m]));
 // 2026 年 12 月，今天 5 号
 const TODAY = 5;
 const ENTRIES = {
-  1:{mood:'ok',   title:'把回收站做完了', body:'长按闪两次的根因找到了，是一个 600ms 的动画同时管了选中和按压。改完顺手把转场也换了。'},
+  1:{mood:'ok',   title:'把回收站做完了', body:'## 今天的三个坑\n\n- 长按闪两次，根因是 `600ms` 的动画同时管了选中和按压\n- 转场中间帧两个标题叠在一起，改成 push 式覆盖\n- 菜单卡顿，关掉 Popup 的窗口焦点就好了\n\n> 结论：**机制错了就别调参数**。'},
   2:{mood:'calm', title:'',            body:'没什么想写的，就记一句：今天很安静。'},
-  3:{mood:'happy',title:'原型终于通了', body:'日历格子用表情当心情，远看是一片暖色，近看能认出那天是高兴还是丧。'},
+  3:{mood:'happy',title:'原型终于通了', body:'日历格子用表情当心情，远看是一片暖色，近看能认出那天是高兴还是丧。\n\n**光晕**是后加的：格子中央一团该心情色的柔光。'},
   4:{mood:'sad',  title:'有点累',      body:'连着熬了几天，脑子像被糊住。晚上没写代码，翻了会儿书。'},
   5:{mood:'ok',   title:'',            body:'碎片时间写两行也算写了。'},
 };
@@ -300,18 +322,53 @@ function renderList(){
   body.innerHTML = `${head('日记')}<div class="list">${cards}</div>`;
 }
 
-function openWrite(day){
+// 极简 Markdown 渲染（够原型用：标题 / 列表 / 引用 / 行内强调 / 代码 / 分割线）
+function renderMD(src){
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const inline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>')
+    .replace(/`(.+?)`/g,'<code>$1</code>');
+  const out = [];
+  let inList = false;
+  src.split('\n').forEach(raw => {
+    const line = raw.trimEnd();
+    if (!line.trim()){ if (inList){ out.push('</ul>'); inList=false; } return; }
+    if (/^---+$/.test(line.trim())){ if(inList){out.push('</ul>');inList=false;} out.push('<hr>'); return; }
+    let m;
+    if (m = line.match(/^###\s+(.*)$/)){ out.push(`<h3>${inline(m[1])}</h3>`); return; }
+    if (m = line.match(/^##\s+(.*)$/)){ out.push(`<h2>${inline(m[1])}</h2>`); return; }
+    if (m = line.match(/^#\s+(.*)$/)){ out.push(`<h1>${inline(m[1])}</h1>`); return; }
+    if (m = line.match(/^>\s?(.*)$/)){ out.push(`<blockquote>${inline(m[1])}</blockquote>`); return; }
+    if (m = line.match(/^[-*]\s+(.*)$/)){
+      if (!inList){ out.push('<ul>'); inList = true; }
+      out.push(`<li>${inline(m[1])}</li>`); return;
+    }
+    if (inList){ out.push('</ul>'); inList = false; }
+    out.push(`<p>${inline(line)}</p>`);
+  });
+  if (inList) out.push('</ul>');
+  return out.join('');
+}
+
+function openWrite(day, forceEdit){
   state.writing = day;
-  const e = ENTRIES[day] || {mood:null, title:'', body:''};
+  const existing = ENTRIES[day];
+  const isToday = day === TODAY;
+  // 浏览以前的日记 → 阅读态（渲染 MD，只显示当时那次选的心情）
+  // 写今天 / 空白的一天 / 点了「编辑」 → 编辑态
+  if (existing && !isToday && !forceEdit){ renderRead(day); return; }
+
+  const e = existing || {mood:null, title:'', body:''};
   const moodBtns = MOODS.map(mo =>
     `<button class="mood ${e.mood===mo.key?'on':''}" onclick="setMood('${mo.key}',this)">${mo.emo}</button>`).join('');
   body.innerHTML = `
     ${head('12月' + day + '日')}
     <div class="write">
-      <div class="date">12月${day}日 · 周六 · ${day===TODAY?'今天':'已写'}</div>
+      <div class="date">12月${day}日 · 周六 · ${isToday ? '今天' : '可以改'}</div>
       <input id="t" placeholder="标题（可以不写）" value="${e.title}">
       <div class="moods">${moodBtns}</div>
-      <textarea id="c" placeholder="今天怎么样？">${e.body}</textarea>
+      <textarea id="c" placeholder="支持 Markdown：**粗体** · # 标题 · - 列表">${e.body}</textarea>
       <div class="meta"><span id="wc">${e.body.length}</span> 字 · 自动保存</div>
     </div>`;
   const ta = document.getElementById('c');
@@ -323,6 +380,23 @@ function openWrite(day){
       body: ta.value,
     };
   });
+  pill.classList.add('hide');
+}
+
+function renderRead(day){
+  const e = ENTRIES[day];
+  const mo = e.mood ? moodMap[e.mood] : null;
+  const title = e.title ? `<h1>${e.title.replace(/</g,'&lt;')}</h1>` : '';
+  body.innerHTML = `
+    ${head('12月' + day + '日', `<button class="editbtn" onclick="openWrite(${day}, true)">编辑</button>`)}
+    <div class="write">
+      <div class="writebody">
+        ${title}
+        ${mo ? `<div class="moodchip">${mo.emo} ${mo.name}</div>` : ''}
+        <div class="md">${renderMD(e.body)}</div>
+        <div class="meta">${e.body.length} 字 · 写于 12月${day}日</div>
+      </div>
+    </div>`;
   pill.classList.add('hide');
 }
 

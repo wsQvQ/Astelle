@@ -975,7 +975,11 @@ private fun MetaRow(
             var pickingExport by remember { mutableStateOf(false) }
             GlassMenu(
                 expanded = moreMenuOpen,
-                onDismissRequest = { pickingExport = false; onDismissMore() },
+                // 和抽屉长按菜单同一条规矩：点外面**逐层退**。
+                // 停在「导出」这一层时点外面，应该退回主菜单，而不是整块收掉。
+                onDismissRequest = {
+                    if (pickingExport) pickingExport = false else onDismissMore()
+                },
             ) {
                 if (pickingExport) {
                     MenuRow(
