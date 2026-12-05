@@ -1,49 +1,511 @@
 package com.astelle.app.ui.diary
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.astelle.app.domain.logic.DiaryLogic
+import com.astelle.app.domain.model.DiaryMood
+import com.astelle.app.domain.model.DiarySummary
+import com.astelle.app.ui.settings.QuietIconBtn
+import com.astelle.app.ui.theme.Accent
+import com.astelle.app.ui.theme.AccentMist
+import com.astelle.app.ui.theme.BrandCurve
+import com.astelle.app.ui.theme.CenteredLineHeight
+import com.astelle.app.ui.theme.Divider
+import com.astelle.app.ui.theme.Ghost
+import com.astelle.app.ui.theme.Ink
+import com.astelle.app.ui.theme.InkSoft
 import com.astelle.app.ui.theme.LocalAstelleColors
+import com.astelle.app.ui.theme.Muted
+import com.astelle.app.ui.theme.Paper
+import com.astelle.app.ui.theme.PaperWarm
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * 日记页 · 日历态（2026-12-05 第 2 段）。
+ *
+ * 视觉沿用 16 号定稿与 17 号原型：大标题收缩顶栏、年缩略条、月历热力图、月报卡。
+ * 编码两套：**底色管写没写，emoji + 同色光晕管心情**（用户拍板）。
+ *
+ * 这一版只做日历态；列表态与阅读/编辑态按计划后续接。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DiaryScreen(
+    onBack: () -> Unit,
+    viewModel: DiaryViewModel = hiltViewModel(),
+) {
+    val colors = LocalAstelleColors.current
+    val context = LocalContext.current
+    val ui by viewModel.state.collectAsState()
+    val month by viewModel.currentMonth.collectAsState()
+    // 今天在每次重组时取一次就够（跨零点这种边界不值得为它挂定时器）
+    val today = remember { LocalDate.now() }
+
+    val scrollBehavior =
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(colors.paperWarm)
+            .navigationBarsPadding()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val t = scrollBehavior.state.collapsedFraction
+                    if (t > 0f) {
+                        val eased = t * t
+                        val fade = (28.dp.toPx() / size.height).coerceIn(0f, 1f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to colors.paper.copy(alpha = eased),
+                                (1f - fade) to colors.paper.copy(alpha = eased),
+                                1f to colors.paper.copy(alpha = 0f),
+                                startY = 0f,
+                                endY = size.height,
+                            ),
+                        )
+                        val y = size.height - 0.5.dp.toPx()
+                        drawLine(
+                            color = Divider.copy(alpha = eased * 0.45f),
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    }
+                },
+        ) {
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        "日记",
+                        style = TextStyle(
+                            fontSize = (34f - 16f * scrollBehavior.state.collapsedFraction).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                            lineHeightStyle = CenteredLineHeight,
+                        ),
+                        modifier = Modifier.padding(start = 2.dp),
+                    )
+                },
+                navigationIcon = {
+                    QuietIconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "返回", onBack)
+                },
+                actions = {
+                    MonthSwitcher(
+                        month = month,
+                        canGoNext = month.isBefore(YearMonth.now()),
+                        onPrev = viewModel::previousMonth,
+                        onNext = viewModel::nextMonth,
+                    )
+                },
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = Ink,
+                    navigationIconContentColor = InkSoft,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            YearStrip(month = month)
+            WeekdayHeader()
+            MonthGrid(
+                ui = ui,
+                today = today,
+                onPick = { date ->
+                    // 编辑态下一段接；先给个诚实反馈，别让按钮点了没反应
+                    toast(context, "${date.monthValue}月${date.dayOfMonth}日 · 编辑页下一段接入")
+                },
+            )
+            MonthReport(ui = ui, today = today)
+            TodayCta(
+                today = today,
+                hasToday = ui.isWritten(today),
+                onClick = { toast(context, "写今天 · 编辑页下一段接入") },
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/* ---------------- 月份切换 ---------------- */
 
 @Composable
-fun DiaryScreen(onOpenDrawer: () -> Unit) {
-    val colors = LocalAstelleColors.current
-    Scaffold(
-        containerColor = colors.paper,
-        topBar = {
-            IconButton(onClick = onOpenDrawer, modifier = Modifier.padding(8.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.MenuBook,
-                    contentDescription = "打开侧栏",
-                    tint = colors.inkSoft,
-                )
-            }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("日记", style = MaterialTheme.typography.headlineMedium, color = colors.ink)
+private fun MonthSwitcher(
+    month: YearMonth,
+    canGoNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(end = 10.dp),
+    ) {
+        Text(
+            "${month.year} 年 ${month.monthValue} 月",
+            fontSize = 13.sp,
+            color = Muted,
+            modifier = Modifier.padding(end = 2.dp),
+        )
+        // 翻月用素箭头，**不用 QuietIconBtn** —— 那个带圆描边，会和左上角的返回钮
+        // 撞成两个圆，一眼看不出哪个是"退回"哪个是"上月"（真机截图揪出来的）
+        androidx.compose.material3.IconButton(onClick = onPrev) {
+            Text("‹", fontSize = 20.sp, color = InkSoft)
+        }
+        androidx.compose.material3.IconButton(onClick = onNext, enabled = canGoNext) {
             Text(
-                "按天记下心情与片段，稍后就来。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.muted,
-                modifier = Modifier.padding(top = 8.dp),
+                "›",
+                fontSize = 20.sp,
+                color = if (canGoNext) InkSoft else Ghost,
             )
         }
     }
+}
+
+/* ---------------- 年缩略条 ---------------- */
+
+/**
+ * 12 个小竖条：写过东西的月份亮一点，当前月最亮。
+ * 一眼看出「哪几个月有记录」。
+ *
+ * ⚠️ 非当前月**不能用 PaperWarm** —— 它和页面底同色，等于隐形，
+ * 整条只剩一个孤零零的橙块（真机截图揪出来的）。
+ * 用 `Divider`（发丝线的色）当"未点亮"的槽位色，12 段才读得出来。
+ */
+@Composable
+private fun YearStrip(month: YearMonth) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        repeat(12) { index ->
+            val n = index + 1
+            val isCurrent = n == month.monthValue
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (isCurrent) Accent.copy(alpha = 0.85f) else Divider),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekdayHeader() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                fontSize = 11.sp,
+                color = Muted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/* ---------------- 月历网格 ---------------- */
+
+@Composable
+private fun MonthGrid(
+    ui: DiaryMonthUi,
+    today: LocalDate,
+    onPick: (LocalDate) -> Unit,
+) {
+    val month = ui.month
+    val blanks = DiaryLogic.leadingBlanks(month.atDay(1))
+    val total = DiaryLogic.daysInMonth(month.atDay(1))
+
+    // 把「空格 + 日期」拼成一维，再按 7 个一行切 —— 手工排版比 LazyGrid 稳，
+    // 这里总共最多 37 个格子，没有复用的必要
+    val cells: List<LocalDate?> = buildList {
+        repeat(blanks) { add(null) }
+        for (day in 1..total) add(month.atDay(day))
+    }
+    val rows = cells.chunked(7)
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        rows.forEach { week ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                week.forEach { date ->
+                    Box(Modifier.weight(1f)) {
+                        if (date == null) {
+                            // 空格也要占位，否则最后一行的格子会被拉宽
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f))
+                        } else {
+                            DayCell(
+                                date = date,
+                                summary = ui.summaryOf(date),
+                                written = ui.isWritten(date),
+                                isToday = date == today,
+                                isFuture = !DiaryLogic.isWritable(date, today),
+                                onClick = { onPick(date) },
+                            )
+                        }
+                    }
+                }
+                // 最后一行不满 7 个：用空气补齐，避免格子被 weight 拉宽
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(
+    date: LocalDate,
+    summary: DiarySummary?,
+    written: Boolean,
+    isToday: Boolean,
+    isFuture: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalAstelleColors.current
+    val mood = summary?.mood
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (written) AccentMist else PaperWarm)
+            // 心情色的中心光晕：40dp 的格子上整块上色会把 emoji 淹掉，
+            // 一团柔光既保住「那天的温度」，又不抢表情
+            .drawBehind {
+                if (mood != null) {
+                    val c = mood.tint
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(c.copy(alpha = 0.34f), c.copy(alpha = 0f)),
+                            center = Offset(size.width / 2f, size.height * 0.56f),
+                            radius = size.minDimension * 0.62f,
+                        ),
+                        radius = size.minDimension * 0.62f,
+                        center = Offset(size.width / 2f, size.height * 0.56f),
+                    )
+                }
+            }
+            .then(
+                if (isToday) Modifier.border(1.5.dp, Accent, RoundedCornerShape(11.dp))
+                else Modifier
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = !isFuture,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (mood != null) {
+            Text(mood.emoji, fontSize = 15.sp)
+            Text(
+                date.dayOfMonth.toString(),
+                fontSize = 9.sp,
+                color = if (isFuture) Ghost else Muted,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 3.dp),
+            )
+        } else {
+            Text(
+                date.dayOfMonth.toString(),
+                fontSize = 12.sp,
+                fontWeight = if (written) FontWeight.Medium else FontWeight.Normal,
+                color = when {
+                    isFuture -> Ghost.copy(alpha = 0.55f)
+                    written -> colors.inkSoft
+                    else -> Ghost
+                },
+            )
+        }
+    }
+}
+
+/* ---------------- 月报 ---------------- */
+
+@Composable
+private fun MonthReport(ui: DiaryMonthUi, today: LocalDate) {
+    val colors = LocalAstelleColors.current
+    val moods = ui.days.values.map { it.mood }
+    val counts = DiaryLogic.moodCounts(moods)
+    val totalMood = counts.sumOf { it.second }
+    val streak = DiaryLogic.currentStreak(ui.written, today)
+    val longest = DiaryLogic.longestStreak(ui.written)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.paper)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                "这个月 ",
+                fontSize = 13.sp,
+                color = Muted,
+            )
+            Text("${ui.stats.days} 篇", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(" · ", fontSize = 13.sp, color = Ghost)
+            Text(
+                "${ui.stats.chars} 字",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink,
+            )
+        }
+
+        if (totalMood > 0) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).height(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                counts.forEach { (mood, n) ->
+                    Box(
+                        Modifier
+                            .weight(n.toFloat())
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(mood.tint),
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                counts.forEach { (mood, n) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(mood.tint),
+                        )
+                        Text(
+                            " ${mood.label} $n",
+                            fontSize = 11.sp,
+                            color = Muted,
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .drawBehind {
+                    val y = 0f
+                    drawLine(
+                        color = Divider,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+                .padding(top = 12.dp),
+        ) {
+            Text(
+                "连续 $streak 天 · 最长 $longest 天",
+                fontSize = 12.sp,
+                color = Muted,
+                style = TextStyle(lineHeightStyle = CenteredLineHeight),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TodayCta(today: LocalDate, hasToday: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .height(46.dp)
+            .clip(RoundedCornerShape(23.dp))
+            .border(1.dp, Accent, RoundedCornerShape(23.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (hasToday) "继续写今天 · ${today.dayOfMonth} 日" else "写今天 · ${today.dayOfMonth} 日",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = Accent,
+        )
+    }
+}
+
+private fun toast(context: android.content.Context, text: String) {
+    android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 }

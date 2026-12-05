@@ -144,7 +144,7 @@ fun AstelleRoot() {
                     saveableStateHolder.SaveableStateProvider(key = overlay.dest.route) {
                         when (overlay.dest) {
                             AstelleDestination.Home -> Unit // 不会发生：首页永生
-                            AstelleDestination.Diary -> DiaryScreen(onOpenDrawer = openDrawerThenHome)
+                            AstelleDestination.Diary -> DiaryScreen(onBack = close)
                             AstelleDestination.Plans -> PlansScreen(onBack = close)
                             AstelleDestination.Settings -> SettingsScreen(
                                 onBack = close,
