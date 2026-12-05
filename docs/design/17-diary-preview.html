@@ -209,6 +209,10 @@ const pill = document.getElementById('pill');
 
 function daysInMonth(y, m){ return new Date(y, m, 0).getDate(); }
 function firstWeekday(y, m){ return (new Date(y, m-1, 1).getDay() + 6) % 7; } // 周一=0
+function rgba(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
 
 function head(title, right){
   return `<div class="head">
@@ -236,7 +240,12 @@ function renderCalendar(){
     const inner = mood
       ? `<span class="emo">${mood.emo}</span>`
       : `<span>${d}</span>`;
-    cells += `<div class="${cls.join(' ')}" onclick="openWrite(${d})">
+    // 心情色在格子中央染一小团光晕（和月报比例条同一个色），
+    // 底色仍留 AccentMist 托底 —— 远看有温度，近看读表情
+    const glow = mood ? ` style="background:
+        radial-gradient(circle at 50% 56%, ${rgba(mood.color,.34)} 0%, ${rgba(mood.color,.14)} 55%, ${rgba(mood.color,0)} 78%),
+        var(--mist)"` : '';
+    cells += `<div class="${cls.join(' ')}"${glow} onclick="openWrite(${d})">
         ${e ? `<span class="num">${d}</span>` : ''}${inner}</div>`;
   }
 
