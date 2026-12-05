@@ -1,9 +1,12 @@
 # 00 · 恢复工作手册（压缩后第一口吃这份）
 
-> 2026-10-12 大更新版（待办页战役收官时重写）。目的：压缩后 **5 分钟**摸清项目、
+> 2026-12-05 校订版（在 10-12 版基础上，把「深色模式 / 分栏 / 常驻侧栏 / 文件夹置顶 / 设置项」
+> 这些 10-12 之后落地的内容补进架构，并把 README 与 04 缺口清单按代码实测重写）。
+> 2026-10-12 版：（待办页战役收官时重写）。目的：压缩后 **5 分钟**摸清项目、
 > 环境、架构、全部的坑，直接进入工作状态。读序：本手册 → 07 总账 → 相关细案。
 > 配套：`07-master-plan.md`（总账）、`06-work-plan.md`（古代坑册 29 条）、
-> `ui/10~12`（设置/玻璃/浮层架构）、`design/13~16`（待办页设计+审计单）。
+> `ui/10~12`（设置/玻璃/浮层架构）、`design/13~15`（待办页设计+快记框）。
+> ⚠️ `07` 与 `06` 是 10 月上中旬的定格稿，**功能状态以本手册 §6 与 `04-dev-gaps.md` 为准**。
 
 ## 1. 项目与协作风格
 
@@ -17,19 +20,25 @@
 审美他自己拍板但常授权（「你觉得好看就行」）· 命名要标准不浪漫（待办/历史/设置截止）·
 术语不上生产文案（「母项」只活在代码注释）· 验收他自己来，「每次做完把验收清单发给我」。
 
-**恢复口令**：读 00 手册 → 看「当前状态」→ 开工；具体设计先看 design/14~16。
+**恢复口令**：读 00 手册 → 看「当前状态」→ 开工；具体设计先看 `design/13~15`、`ui/01~12`。
 
 ## 2. 环境与命令
 
-- 构建：`$env:JAVA_HOME='E:\Android\android-studio-2025.1.3.7-windows\android-studio\jbr'; .\gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain`
+- 构建（PowerShell）：`$env:JAVA_HOME='E:\Android\android-studio-2025.1.3.7-windows\android-studio\jbr'; .\gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain`
+- 构建（Git Bash / 本机 2026-12-05 实测 19s 通过）：
+  `cd AstelleApp && export JAVA_HOME="E:/Android/android-studio-2025.1.3.7-windows/android-studio/jbr" && ./gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain`
   ⚠️ **workdir 必须 = `E:\AIstudio\Astelle\AstelleApp`**；离线禁新依赖（查 `~/.gradle/caches/modules-2`）
-- 真机：平板 `7b819b63`（USB）/手机 `ea71b5ff`；adb = `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`；
+- 真机：平板 `7b819b63`（USB，小米平板 6 Pro，**2880×1800**，density 334）/ 手机 `ea71b5ff`；
+  adb = `C:\Users\wsQ\AppData\Local\Android\Sdk\platform-tools\adb.exe`
+  （Git Bash 下 `$env:LOCALAPPDATA` 不存在，用上面对应的绝对路径）；
   **换包 uninstall+install**（`install -r` 跑旧码）；设备不在线时别硬试，报告里说明让用户自装
 - git：仓库级代理 `127.0.0.1:10809`；push 成功标志 = 输出含 `-> main`；**干完就推**
 - 搜索：web_search 工具没 key 用不了；Exa 直连（pwsh `Invoke-RestMethod`，key 见 07，不进 git）
 - 读写规矩：read 工具读、edit/write 改；**每个工作段内文件要先 read 才能 edit**（FS 守卫，例行重读别嫌烦）；
   grep 不算 read；删文件前 `Resolve-Path` 核对
 - 真机截图：`shell screencap -p /sdcard/x.png` + `pull`（PowerShell `>` 会毁二进制！）；
+  **Git Bash 铁律：`/sdcard/` 会被 MSYS 改写成 Windows 路径**，adb 命令前必加 `MSYS_NO_PATHCONV=1`，
+  本地落盘目标用 `E:/AIstudio/...` 正斜杠绝对路径（别用 `/e/...`，加了上面那个变量就不认了）；
   uiautomator dump 抓的是**活跃窗口**（弹层开着时=弹层那棵小树，~4KB vs 全页 12KB）；
   MIUI 合成点击偶发吞点 → `input touchscreen tap` 或 `motionevent DOWN/UP`
 
@@ -58,6 +67,12 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
 （ExpandMore 旋转 180°）；开关=AstelleSwitch 自绘（弹簧滑行+pop+按压微缩）；
 「玻璃质感」行**停用态**：点击弹「开发者还在制作中，请耐心等待」（Toast）。
 
+- **现有设置项**（`SettingsScreen.kt`）：通用设置 = 颜色模式（浅色/深色/跟随系统）· 动态取色（默认关，
+  API 31+ 才生效）· 玻璃质感（停用）· 卡片默认密度；编辑与数据 = 图片压缩档位（标准 1600px/85% ·
+  高质量 · 省空间）；关于 = 版本 · 数据说明 · 开源许可
+- ⚠️ **设置页没有内容限宽**：大屏（2880px 宽）里 SettingRow 铺满全宽，标题与右侧控件相隔约 2500px。
+  编辑器有 `widthIn(max=880.dp)`（`HomeScreen.kt:524`），设置页/计划页都没有 —— 待统一（见 `04` §4）
+
 ### 3.4 玻璃材质 = 已归档（`archive/glass-material-20261011` 分支）
 自研轻玻璃全链（快照/图层+模糊+噪点+透镜缘）**还有 bug**，用户叫停归档。产品只剩原纸感
 （GlassMenu/GlassAlertDialog = 同名壳子，内里是原 DropdownMenu/AlertDialog）。已知坑：
@@ -84,6 +99,20 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
   母勾→全跟）、排序（过期→今天→未来→无截止沉底；历史=置顶→sortOrder→天数）、周年滚动。
   **133 测全绿**（TaskLogicTest 12 条是本场加的）
 
+### 3.7 皮肤与大屏（10-12 之后落地，10-12 的手册没写）
+
+- **深色模式**（`SettingsStore.colorMode` + `ThemeModeHolder.mode`）：浅色 / 深色 / 跟随系统，
+  **选完即换**（写 prefs 时同步 `ThemeModeHolder`，不用重启）；`MainActivity` 按 mode 推 darkTheme
+- **动态取色**（`SettingsStore.dynamicColor` + `setDynamicPalette`）：默认关，关=品牌色原样；
+  API 31+ 才真的换；**API<31 时开关没做置灰**（点了没反应）—— 小待办，别把它当 bug 查
+- **常驻侧栏**：`isLargeScreen()` = 宽 > 高 且 ≥ 1100dp（`ui/home/ScreenLayout.kt`，改尺子只改这一处）；
+  大屏时抽屉变成常驻栏，编辑区右侧限宽 880dp
+- **编辑三态**：`EditorMode { Edit, Split, Preview }`（`HomeContract.kt`），顶栏胶囊切换；
+  「分栏」只在大屏出现；分栏态放开 880dp 限宽（左右两栏各占一半）
+- ⚠️ `AstelleDestination` 仍是四对象（Home/Diary/Plans/Settings）—— **没有 AI 目的地**，
+  所以抽屉坞那个「AI」按钮是假的：点下去走的是 `AstelleDestination.Diary`（`DrawerSheet.kt:676` 漏改）。
+  在 AI 页没做之前，正确做法是像「玻璃质感」一样弹「开发中」
+
 ## 4. 本场战役年表（10-10 ~ 10-12）
 
 10 号计划（设置 RikkaHub 化 + 预测返回）✅ → 玻璃材质 v1~v3 反复 → 用户叫停**归档** ✅ →
@@ -91,7 +120,11 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
 15 号快记框（用户亲设交互）✅ → 16 号审计 11 项细修 ✅（慢半拍/壳统一/动效/细节）。
 期间回滚：抽屉预测返回（用户撤回）；玻璃按钮改停用+Toast。
 
-## 5. 坑账（32 条血泪，压缩后最贵的资产）
+**12-05 重开**：文档对齐 —— README 与 04 缺口清单按代码实测重写；本手册补 3.7（深色/动态取色/大屏）。
+同时在真机上抓了新截图（`docs/screenshots/tablet-*.png`），并记下两个新发现：大屏限宽不统一、
+抽屉坞「AI」按钮错跳日记页。
+
+## 5. 坑账（34 条血泪，压缩后最贵的资产）
 
 **渲染**：1 透明黑渐变穿灰（用色.copy(alpha=0)）· 2 token 桥别拆 · 3 中文行盒 CenteredLineHeight
 （Type.kt）· 4 SurfaceFloat 浓度是试出来的
@@ -111,21 +144,54 @@ animate() Float 重载第三参是**初速**（具名 animationSpec）；drawToB
 1:1 跟手用 touchX）· 30 取消=回弹丢外层 scope，提交=就地做，别写反 · 31 零初速弹簧=松手顿一下
 （末速度继承+UNDISPATCHED）；Spring 只有 High/Medium/MediumLow/Low · 32 玻璃语法坑：
 record 里 drawContent 要显式 receiver；withTransform 是双 lambda
+**12-05 增补（Git Bash 环境）**：33 `adb shell/pull` 的 `/sdcard/xxx` 会被 MSYS 当成 Windows 路径
+改写成 `<git安装目录>/sdcard/xxx` → 报 "failed to stat remote object"。加 `MSYS_NO_PATHCONV=1` 前缀，
+但加了之后本地落盘目标不能用 `/e/...` 的 MSYS 写法，要写 `E:/...`（否则报 cannot create file）·
+34 Git Bash 里 `$env:LOCALAPPDATA` / `$env:JAVA_HOME` 不生效（那是 PowerShell 语法），
+用绝对路径；另外 `find … -exec/-print` 配 `xargs` 会报 "environment is too large for exec"，
+用 `env -i PATH=/usr/bin:/bin bash -c '…'` 清环境跑，或者直接用 Grep/Glob 工具
 
-## 6. 当前状态（2026-10-12）
+## 6. 当前状态（2026-12-05 实测校订）
 
-**待用户验收**：11 项细修（commit `49d5279`）——重点=慢半拍根治/三表单统一/清单弹簧/打勾动效/
-拖拽排序/键盘不顶页。验收清单见上一轮汇报。
-**在逃**：① 玻璃材质（归档分支，有空修 blur+bleed 两坑）② 发布套件（签名/proguard/1.21.0/
-README 截图/长图压测，07 号 #2，一直没做）③ ⑪v3（拍照/音频/网址卡片）与讨论 A/C 挂起
-④ 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
-**数据安全**：DB v6 真迁移已上，用户老数据零损失红线守着。
+**工程可跑**：`testDebugUnitTest + assembleDebug` 离线 19s 通过 · **133 测全绿 0 失败** ·
+APK 19.7 MB · 平板真机（`7b819b63`）装上后编辑器 / 计划页 / 设置页 / 侧栏 / 工具栏逐页看过，无排版异常。
+**发布版本仍是 1.20.1（code 12001）**，release 无签名配置、`isMinifyEnabled=false` —— 打不出可发布包。
+**文档已对齐**（本场）：README 与 `04-dev-gaps.md` 按代码实测重写（旧版说 DB v4 / 60 测 / 导出待做 / 计划与设置占位，全错）。
 
-## 7. 命令速查
+**在逃（按建议顺序）**：
+1. **回收站 / 软删除** —— 现在删笔记是硬删除，删了就是真没了（数据安全，最该先做）
+2. **发布套件** —— signingConfig + proguard + 1.21.0 + 长图压测
+3. **日记页** —— 只剩 49 行占位，数据层为零（`docs/ui/03` 有三套 SVG 方案待选）
+4. 大屏限宽统一 —— 设置页 / 计划页补内容限宽（编辑器已有 880dp）
+5. 🐛 抽屉坞「AI」按钮错跳日记页（`DrawerSheet.kt:676`）
+6. ⑪ v3 插入扩展：拍照 / 音频（现为假占位 `[音频]()`）/ 网址卡片
+7. 三个巨型文件拆分（PlansScreen 1691 / DrawerSheet 1282 / HomeScreen 1148）
+8. 玻璃材质归档分支（`archive/glass-material-20261011`，要接回先修 blur 与 bleed 两坑）
+9. 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
 
-```
-构建: JAVA_HOME=…jbr; .\gradlew :app:testDebugUnitTest :app:assembleDebug --offline  (workdir=…\AstelleApp)
-装机: adb -s 7b819b63 uninstall com.astelle.app; … install -r app\build\outputs\apk\debug\app-debug.apk
-截图: shell screencap -p /sdcard/x.png  →  pull  （绝不 PowerShell 直接重定向）
-推库: git add -A; git commit -m "…"; git push   （看 -> main）
+**数据安全红线**：DB v6 真迁移已上（4→5→6），用户老数据零损失；**别再引入任何 destructive 回退**。
+
+## 7. 命令速查（Git Bash 版，2026-12-05 逐条跑通过）
+
+```bash
+ADB="C:/Users/wsQ/AppData/Local/Android/Sdk/platform-tools/adb.exe"
+
+# 构建 + 单测（workdir 必须是 AstelleApp）
+cd /e/AIstudio/Astelle/AstelleApp
+export JAVA_HOME="E:/Android/android-studio-2025.1.3.7-windows/android-studio/jbr"
+./gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain
+
+# 装机（换包必须 uninstall + install）
+MSYS_NO_PATHCONV=1 "$ADB" -s 7b819b63 uninstall com.astelle.app
+MSYS_NO_PATHCONV=1 "$ADB" -s 7b819b63 install "E:/AIstudio/Astelle/AstelleApp/app/build/outputs/apk/debug/app-debug.apk"
+
+# 截图（绝不重定向；MSYS_NO_PATHCONV 必须有）
+MSYS_NO_PATHCONV=1 "$ADB" -s 7b819b63 shell "screencap -p /sdcard/x.png"
+MSYS_NO_PATHCONV=1 "$ADB" -s 7b819b63 pull /sdcard/x.png "E:/AIstudio/Astelle/docs/screenshots/x.png"
+
+# 定位控件坐标（抓活跃窗口，再 grep content-desc 的 bounds）
+MSYS_NO_PATHCONV=1 "$ADB" -s 7b819b63 shell "uiautomator dump /sdcard/ui.xml"
+
+# 推库（认准输出里的 "-> main"）
+cd /e/AIstudio/Astelle && git add -A && git commit -m "…" && git push origin main
 ```

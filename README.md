@@ -4,9 +4,15 @@
 > 纸感米色 + 暖橙强调，不跟随系统动态取色 —— 它想有自己的一张脸。
 
 <p align="center">
-  <img src="docs/screenshots/editor.png" width="300" alt="编辑器">
-  <img src="docs/screenshots/drawer.png" width="300" alt="侧边栏与分类">
+  <img src="docs/screenshots/tablet-editor.png" width="48%" alt="编辑器与常驻侧栏">
+  <img src="docs/screenshots/tablet-plans.png" width="48%" alt="计划页">
 </p>
+<p align="center">
+  <img src="docs/screenshots/tablet-settings.png" width="48%" alt="设置页">
+  <img src="docs/screenshots/drawer.png" width="24%" alt="手机端抽屉">
+</p>
+
+_截图取自小米平板 6 Pro（2880×1800，深色模式）。深色是可选皮肤，默认仍是纸感浅色。_
 
 ---
 
@@ -22,34 +28,43 @@
 
 ## 现状
 
-**开发中** · 可编译、可运行、有测试（`60` 个单测全绿）
+**1.20.1 · 开发中** — 可编译、可运行、真机验证过，`133` 个单元测试全绿。
 
 | 模块 | 状态 |
 |---|---|
-| 首页编辑器 | ✅ 完成 |
-| 侧边栏抽屉 | ✅ 完成 |
-| 分类 / 文件夹 | ✅ 完成 |
-| Markdown 预览 | ✅ 完成 |
-| 导入 Markdown | ✅ 完成 |
-| 导出 Markdown | ⬜ 待做 |
-| 日记页 | ⬜ 占位 |
-| 计划页 | ⬜ 占位（数据层已就位） |
-| 设置页 | ⬜ 占位 |
-| AI 页 | ⬜ 未开始 |
+| 首页编辑器（打开即写 / 自动保存 / 撤销重做） | ✅ |
+| 侧边栏抽屉 + 分类 + 置顶/收藏 | ✅ |
+| 常驻侧栏（大屏：宽 > 高 且 ≥ 1100dp） | ✅ |
+| Markdown 预览 · 编辑/分栏/预览 三态 | ✅ |
+| 格式工具栏（含列表续号、任务打勾、缩进、表格模板） | ✅ |
+| 导入 / 导出 Markdown · 导出长图 | ✅ |
+| 图片管道（选图 / 压缩 / 私有目录 / 渲染） | ✅ |
+| 计划页：待办 + 历史（滑动切页、快记框、母子项） | ✅ |
+| 设置页（颜色模式 / 动态取色 / 密度 / 图片档位 / 关于） | ✅ |
+| 深色模式（浅色 / 深色 / 跟随系统） | ✅ |
+| **日记页** | ⬜ 占位（49 行） |
+| **AI 页** | ⬜ 未开始 |
+| **回收站**（软删除） | ⬜ 未开始 —— 现在删了就是真没了 |
+| **发布套件**（签名 / proguard / 正式版本） | ⬜ 未开始 |
 
-缺口清单（含优先级）见 **[docs/04-dev-gaps.md](docs/04-dev-gaps.md)**。
+完整的欠账清单在 **[docs/07-master-plan.md](docs/07-master-plan.md)**；
+接手开发请先读 **[docs/00-resume-handbook.md](docs/00-resume-handbook.md)**（架构速记 + 32 条坑账）。
 
 ### 已经能用的
 
 - **打开即写** —— 冷启动直接进编辑器，空白草稿立即可输入
 - **自动保存** —— 标题 / 正文变更去抖 500ms 落库，保存胶囊三态（未保存 / 保存中 / 已保存）
 - **撤销 / 重做** —— 独立的内存历史栈，容量 100，切换笔记时重置
-- **Markdown 预览** —— `compose-markdown` 渲染，与编辑态一键切换
+- **Markdown 渲染** —— `compose-markdown`（fork 已烤入 Coil 图片插件），表格行高单独修过
 - **导入 `.md`** —— 文件名优先作标题，回退到首个 ATX 标题；单文件上限 512 KB
+- **导出** —— `.md` 只导文本（图片换 `[图片]` 占位）；「导出为图片」抓 1440px 长图，分片渲染绕开 GPU 纹理上限
 - **笔记管理** —— 新建 / 置顶 / 收藏 / 删除（二次确认）/ 长按菜单
-- **分类** —— 抽屉内联新建、重命名、删除；长按卡片「移动到分类」；删分类时笔记自动回到未分类
+- **分类** —— 抽屉内联新建、重命名、删除、置顶；长按卡片「移动到分类」；删分类时笔记自动回到未分类
 - **搜索** —— 下推到 SQL，只读摘要投影（见下方「为什么列表不读全文」）
-- **系统适配** —— 状态栏 / 导航栏 / 输入法避让；抽屉开着时返回键先关抽屉
+- **计划页** —— 待办 / 历史双区左右滑，底部胶囊骑 pager 进度，加号球随当前区直达新建；
+  快记框（回车连续换行、多行自动成清单）、母子项级联勾选、历史长按拖拽排序
+- **设置页** —— 颜色模式选完即换；卡片密度、图片压缩档位持久化
+- **系统适配** —— 状态栏 / 导航栏 / 输入法避让；抽屉开着时返回键先关抽屉；预测性返回 1:1 跟手
 
 ### 几处刻意的取舍
 
@@ -59,7 +74,9 @@
 | 列表**不读正文全文** | 正文可能几十万字。整行读进 SQLite 的 CursorWindow（约 2 MB）会抛 `SQLiteBlobTooBigException`，**打开应用即崩**。列表只取 `substr(content, 1, 280)` 和 `length(content)`，全文只在真正打开某篇时才取 |
 | 搜索时**压平**列表 | 搜索是「我要那一篇」，此时还按分类铺开会把结果埋在一串组头里 |
 | 未分类**不套容器** | 它是收件箱，不是你建的分组，给它套个文件夹壳反而像多了一层组织 |
-| 分类**默认展开**（花笺是默认全收起） | 打开抽屉是为了看笔记，不是先看目录 |
+| 分类**默认展开** | 打开抽屉是为了看笔记，不是先看目录 |
+| 导航**不用 NavHost** | 首页永远活着，日记/计划/设置是叠在上面的浮层卡。回首页是「收起一张卡」而不是「重建一个页面」，滚动位置和草稿状态天然不丢 |
+| 数据库**不做破坏性迁移** | v5 起升版本一律写真 `Migration`（建新表 → 搬数据 → 换名）。数据是用户的，宁可多写 30 行 SQL |
 
 ## 技术栈
 
@@ -69,10 +86,10 @@
 | UI | Jetpack Compose · Material 3（BOM 2024.10.00） |
 | 架构 | MVVM / UDF，单模块 `:app` |
 | 依赖注入 | Hilt 2.52（KSP） |
-| 数据库 | Room 2.6.1（`astelle.db`，version 4） |
-| 导航 | Navigation Compose 2.8.4 |
+| 数据库 | Room 2.6.1（`astelle.db`，**version 6**） |
 | 构建 | AGP 8.13.2 · Gradle 8.13 · KSP |
-| 最低版本 | Android 8.0（API 26） |
+| 最低 / 目标版本 | Android 8.0（API 26） / API 36 |
+| 偏好存储 | `SharedPreferences`（零新依赖，构建离线可跑） |
 
 ## 构建
 
@@ -80,25 +97,27 @@
 
 ```bash
 cd AstelleApp
-./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug --offline --console=plain
 ```
 
 产物：`AstelleApp/app/build/outputs/apk/debug/app-debug.apk`
 
-测试：
-
-```bash
-./gradlew :app:testDebugUnitTest
-```
-
 > `local.properties` 中的 `sdk.dir` 需指向你本机的 Android SDK，该文件不入版本库。
+> 装到真机请先 `adb uninstall com.astelle.app` 再 `adb install` —— `install -r` 在部分机型上会跑旧码。
 
-## ⚠️ 数据库迁移
+## 数据与迁移
 
-`DatabaseModule` 目前使用 `fallbackToDestructiveMigration()`，数据库为 `version = 4`。
+数据库 `astelle.db` 当前 **version 6**，四张表：`notes` / `folders` / `todos` / `histories`。
 
-**任何版本号提升都会清空本地全部笔记。** 正式发布前必须换成真正的 `Migration`；
-在那之前，导出功能（规划中）是唯一的备份手段。
+| 迁移 | 内容 |
+|---|---|
+| `MIGRATION_4_5` | `folders.isPinned` —— 文件夹置顶 |
+| `MIGRATION_5_6` | `todos` 换代表（去 `planDayId` 外键、加 `note` / `parentId` 母子项）+ 新建 `histories`；顺手清掉从未有 UI 的 `plan_days` |
+
+均为**真迁移**，老数据零损失。`DatabaseModule` 只保留了 `fallbackToDestructiveMigrationOnDowngrade()`
+（仅降级时生效，正常升级不受影响）。
+
+⚠️ **目前没有回收站**：删除笔记是硬删除，删掉的正文只能靠导出的 `.md` 找回。
 
 ## 设计资料
 
@@ -108,8 +127,10 @@ cd AstelleApp
 |---|---|
 | [`index.html`](index.html) | **可点样式原型**（3 套首页方案 + 侧边栏）· 权威视觉 |
 | [docs/ui/01-home-screen.md](docs/ui/01-home-screen.md) | 首页 + 抽屉完整规格（设计 Token、动效、摆位） |
-| [docs/ui/02-plans-page-discussion.md](docs/ui/02-plans-page-discussion.md) | 计划页讨论（含 SVG） |
-| [docs/ui/03-diary-page-discussion.md](docs/ui/03-diary-page-discussion.md) | 日记页讨论（含 SVG） |
+| [docs/ui/06-format-toolbar.md](docs/ui/06-format-toolbar.md) | 格式工具栏设计稿与拍板记录 |
+| [docs/ui/09-split-view.md](docs/ui/09-split-view.md) | 分栏视图规格 |
+| [docs/ui/12-live-backdrop-plan.md](docs/ui/12-live-backdrop-plan.md) | 浮层卡导航架构（当前实现） |
+| [docs/design/14-代办页-plan.md](docs/design/14-代办页-plan.md) | 计划页设计 + 交互定稿 |
 
 设计上有两条不肯让步的规矩：
 
@@ -120,19 +141,28 @@ cd AstelleApp
 
 ```
 Astelle/
-├── AstelleApp/              # Android 工程
+├── AstelleApp/                  # Android 工程
 │   └── app/src/
 │       ├── main/java/com/astelle/app/
-│       │   ├── data/        # Room 实体 / DAO / Repository 实现 / 导入解析
-│       │   ├── domain/      # 模型 + Repository 接口
-│       │   ├── di/          # Hilt 模块
-│       │   └── ui/          # home / plans / diary / settings / theme
-│       └── test/            # 单元测试（历史栈 / 分组 / 导入 / 搜索转义…）
+│       │   ├── data/            # Room 实体 / DAO / Repository / 导入导出 / 图片管道 / 偏好
+│       │   ├── domain/          # 模型 + Repository 接口 + TaskLogic 纯逻辑核
+│       │   ├── di/              # Hilt 模块
+│       │   └── ui/
+│       │       ├── navigation/  # 首页永生 + 浮层卡栈（OverlayLayer）
+│       │       ├── home/        # 编辑器 / 抽屉 / 格式工具栏 / 长图导出
+│       │       ├── plans/       # 计划页（待办 + 历史）
+│       │       ├── diary/       # 日记页（占位）
+│       │       ├── settings/    # 设置页
+│       │       ├── components/  # AstelleSwitch / 图标 / 菜单壳
+│       │       └── theme/       # 色板 token 桥 + 字体
+│       └── test/                # 单元测试（133 条：逻辑核 / 分组 / 导入 / 搜索转义 / 历史栈…）
 ├── docs/
-│   ├── ui/                  # 设计规格
-│   └── screenshots/         # README 用图
-├── index.html               # 可点原型
-└── 图标/                    # 应用图标素材
+│   ├── 00-resume-handbook.md    # 接手就吃这份（架构 + 坑账 + 状态）
+│   ├── 07-master-plan.md        # 全量欠账
+│   ├── ui/ design/              # 设计规格与原型
+│   └── screenshots/             # README 用图
+├── index.html                   # 可点原型
+└── 图标/                        # 应用图标素材
 ```
 
 ## 许可
