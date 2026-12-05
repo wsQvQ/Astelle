@@ -17,21 +17,20 @@ private val MenuShape = RoundedCornerShape(14.dp)
 private val DialogShape = RoundedCornerShape(20.dp)
 
 /**
- * 菜单弹层的窗口参数：**不要焦点**。
+ * 菜单弹层的窗口参数。
  *
- * 2026-12-05：长按菜单弹出那一下一直卡。把 `shadowElevation` 归零没用，说明元凶不在阴影 ——
- * 在**窗口**。`focusable = true` 的 Popup 每次展开都要新建窗口 + 抢焦点，
- * 这一下是同步 IPC，低端机上就是一次看得见的顿。
- * 关掉焦点就没有这次切换；点外面关闭由 `dismissOnClickOutside` 负责（它走
- * FLAG_WATCH_OUTSIDE_TOUCH，与焦点无关），返回键由 [GlassMenu] 内部的 BackHandler 接。
+ * ⚠️ 2026-12-05 的**教训**（改了三轮才稳定，别再动这个值）：
  *
- * ⚠️ 如果哪天发现「点外面关不掉」，先怀疑这里 —— 那说明这台机器的
- * WATCH_OUTSIDE_TOUCH 没生效，把它改回 `focusable = true` 即可（只损失流畅度）。
+ * - 为了治展开卡顿，我曾把它改成 `focusable = false`（去掉窗口焦点切换）。流畅是流畅了，
+ *   但**菜单从此不拦截外面的点击** —— 点菜单外面时，菜单会收，可那一击同时也穿到下层：
+ *   卡片被点开、抽屉被关掉。用户原话「点击屏幕任何地方都应该**仅**收回这个小菜单」。
+ * - 所以这里必须保持 `focusable = true`：它才是让菜单"吃掉"外面那一击的开关。
+ *   卡顿要靠别的手段治（下一步是窗口内浮层，完全不用 Popup），不是靠关焦点。
  */
 private val MenuPopupProperties = PopupProperties(
-    focusable = false,
+    focusable = true,
     dismissOnClickOutside = true,
-    dismissOnBackPress = false,
+    dismissOnBackPress = true,
 )
 
 /**
@@ -48,12 +47,8 @@ fun GlassMenu(
     properties: PopupProperties = MenuPopupProperties,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 焦点式为 false 之后，返回键不再由 Popup 自己处理（Compose 的约定：
-    // dismissOnBackPress 只对 focusable 的弹层生效）。所以这里自己接一条，
-    // 注册晚于页面级 BackHandler，天然优先。
-    if (expanded) {
-        androidx.activity.compose.BackHandler { onDismissRequest() }
-    }
+    // `dismissOnBackPress = true` 已在窗口层接了返回键，这里不再自己挂 BackHandler
+    // （两处都挂会互相抢，返回键第一次只关一半）。
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
