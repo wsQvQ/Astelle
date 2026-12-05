@@ -102,6 +102,7 @@ import com.astelle.app.ui.navigation.AstelleDestination
 // 色板统一取自 ui/theme —— 本文件不再自己抄一份
 import com.astelle.app.ui.theme.Accent
 import com.astelle.app.ui.theme.AccentMist
+import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.Danger
 import com.astelle.app.ui.theme.Divider
 import com.astelle.app.ui.theme.DrawerBg
@@ -707,8 +708,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 全项目动效共用这一条：cubic-bezier(.22, 1, .36, 1) */
-private val BrandCurve = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+/** 全项目动效共用这一条（已收到 `ui/theme/Motion.kt`，这里只留 import） */
 
 /**
  * 一个分类容器：组头 + 组内条目拼成**一张**卡。
@@ -1009,16 +1009,26 @@ private fun NoteItem(
         animationSpec = tween(600, easing = BrandCurve),
         label = "selectBar",
     )
+    // 底色只表达三种**静态**状态：选中 / 在容器里 / 独立卡 —— 600ms 是设计稿给「选中」定的
     val rowBg by animateColorAsState(
         targetValue = when {
             // 花笺是 bg-bamboo-mist/70 —— 只是「这块在被看」，不是高亮成一块色
             selected -> AccentMist.copy(alpha = 0.7f)
-            pressed -> PaperWarm
             contained -> Color.Transparent
             else -> Paper
         },
         animationSpec = tween(600, easing = BrandCurve),
         label = "noteRowBg",
+    )
+    // 按压是**另一条时间线**（90ms，独立叠层）。
+    // 原先 pressed 和 selected 共用那 600ms，于是长按是这样的：
+    // 按下 → 背景花 600ms 往暖色走（变暗）→ 约 500ms 后菜单 Popup 抢走焦点、
+    // 按压态被取消 → 背景又花 600ms 退回去；松手再走半轮 → 一次长按闪两次。
+    // 再补一条：菜单开着时按压一律归零，松手不会补第二轮。
+    val pressWash by animateFloatAsState(
+        targetValue = if (pressed && !menuOpen) 1f else 0f,
+        animationSpec = tween(90, easing = BrandCurve),
+        label = "noteRowPress",
     )
 
     Box(modifier) {
@@ -1038,6 +1048,7 @@ private fun NoteItem(
                     if (contained) RoundedCornerShape(6.dp) else RoundedCornerShape(14.dp)
                 )
                 .background(rowBg)
+                .background(PaperWarm.copy(alpha = pressWash))
                 // 独立卡片和分类容器共用同一条描边 —— 否则同一个列表里
                 // 一半有边一半没边，是两种语言。组内的条目不再描，
                 // 它们已经在描过边的容器里，再描就是双重边框

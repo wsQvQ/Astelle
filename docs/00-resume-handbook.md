@@ -128,6 +128,18 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
   所以抽屉坞那个「AI」按钮是假的：点下去走的是 `AstelleDestination.Diary`（`DrawerSheet.kt:676` 漏改）。
   在 AI 页没做之前，正确做法是像「玻璃质感」一样弹「开发中」
 
+### 3.8 交互动效三条铁律（12-05 定，别改回旧写法）
+
+1. **按压 ≠ 选中，两条时间线**。按压 90ms（`tween` 独立叠层），选中 600ms（设计稿）。
+   `DrawerSheet` 笔记卡原先一个 `rowBg` 用 600ms 管两件事 —— 长按弹菜单时焦点被 Popup 抢走，
+   背景先暗下去再退回来、松手又补半轮，一次长按闪两次。
+2. **菜单开着时按压一律归零**（`pressed && !menuOpen`），否则松手后会补第二轮。
+3. **二级屏转场**：`AnimatedContent` + `slideInHorizontally(1/4 宽)` + `fadeIn`，260ms `BrandCurve`；
+   外面必须套 `rememberSaveableStateHolder()`，不然回来时滚动位置弹回顶部。
+4. **浮层菜单 `shadowElevation = 0.dp`**：展开动画每帧重算 elevation 阴影，低端机第一帧就掉
+   （坑账 27）。菜单靠「纸白 + 1dp 描边」立起来，不靠阴影。
+5. `BrandCurve` 已收到 `ui/theme/Motion.kt`（cubic-bezier(.22,1,.36,1)），别再各处手写副本。
+
 ## 4. 本场战役年表（10-10 ~ 10-12）
 
 10 号计划（设置 RikkaHub 化 + 预测返回）✅ → 玻璃材质 v1~v3 反复 → 用户叫停**归档** ✅ →
@@ -139,7 +151,7 @@ LargeTopAppBar + exitUntilCollapsed：标题 34→18sp 收缩 + **自绘柔洗�
 同时在真机上抓了新截图（`docs/screenshots/tablet-*.png`），并记下两个新发现：大屏限宽不统一、
 抽屉坞「AI」按钮错跳日记页。
 
-## 5. 坑账（35 条血泪，压缩后最贵的资产）
+## 5. 坑账（36 条血泪，压缩后最贵的资产）
 
 **渲染**：1 透明黑渐变穿灰（用色.copy(alpha=0)）· 2 token 桥别拆 · 3 中文行盒 CenteredLineHeight
 （Type.kt）· 4 SurfaceFloat 浓度是试出来的
@@ -172,6 +184,13 @@ application requires INJECT_EVENTS permission`，但 `monkey` 启动应用、`ad
 **没有注入权时怎么验 UI 逻辑**：走 `adb install` 测试 APK + `am instrument -e class …`
 跑插桩测试（要真机真 SQLite 的口径全塞这里）；`connectedDebugAndroidTest` 任务在**离线**下会挂
 （缺 `com.android.tools.utp:android-test-plugin-host-additional-test-output` 缓存），绕过它手动跑
+**12-05 增补（Compose UI 测试）**：36 想在真机上用 `createComposeRule()` 点控件 —— **跑不通**。
+测试能启动、`TestRunner started`，随后卡在 `Espresso.onIdle` 两分钟以上，进程被系统按崩溃处理。
+所以「UI 行为」不要指望插桩 UI 测试，两条可行替代：
+① **DAO/逻辑插桩**（真 SQLite、无 Activity，稳）；
+② **临时改入口截图**：把 `AstelleRoot` 初始 overlays 塞一个 Settings、`showTrash` 初值改 true，
+装包截完图**立刻还原**（本次就是这么看回收站排版的；记得 `git diff` 确认还原干净）。
+截图只能看排版，点得对不对还是得用户点或开注入权限
 
 ## 6. 当前状态（2026-12-05 深夜）
 
@@ -183,18 +202,21 @@ application requires INJECT_EVENTS permission`，但 `monkey` 启动应用、`ad
 
 **本场交付（12-05）**：① 文档全量校订（README / 04 / 本手册）② **回收站**（软删除 + 30 天 + 设置页二级屏）。
 回收站细节：入口只在 设置 › 编辑与数据 › 回收站；行尾显示「N 篇 · 30 天后自动清理」；
-列表点行 = 恢复（回原分类、不动 `updatedAt`），右缘 = 彻底删除（二次确认），底部 = 清空；
-到期清理在 App 启动与进页面时各扫一次。**待用户验收**（我这台手机没开注入权限，点不了屏）。
+**卡片整行不可点，动作只有右缘两枚按钮**（恢复 / 彻底删除，2026-12-05 第二轮按用户反馈改的）；
+底部 = 清空；到期清理在 App 启动与进页面时各扫一次。
+③ 四条真机反馈修复：按压/选中拆两套（治长按闪两次）· 设置⇄回收站转场 · 菜单阴影归零。
+**待用户验收**（我这台手机没开注入权限，点不了屏；排版靠临时改入口截图看过）。
 
 **在逃（按建议顺序）**：
-1. **发布套件** —— signingConfig + proguard + 1.21.0 + 长图压测
-2. **日记页** —— 只剩 49 行占位，数据层为零（`docs/ui/03` 有三套 SVG 方案待选）
-3. 大屏限宽统一 —— 设置页 / 计划页补内容限宽（编辑器已有 880dp）
-4. 🐛 抽屉坞「AI」按钮错跳日记页（`DrawerSheet.kt:676`）
-5. ⑪ v3 插入扩展：拍照 / 音频（现为假占位 `[音频]()`）/ 网址卡片
-6. 三个巨型文件拆分（PlansScreen 1691 / DrawerSheet 1282 / HomeScreen 1148）
-7. 玻璃材质归档分支（`archive/glass-material-20261011`，要接回先修 blur 与 bleed 两坑）
-8. 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
+1. **菜单展开还是不是够快** —— 已把 `shadowElevation` 归零；若仍卡，下一手是自绘 Popup（只做 alpha，不做 scale）
+2. **发布套件** —— signingConfig + proguard + 1.21.0 + 长图压测
+3. **日记页** —— 只剩 49 行占位，数据层为零（`docs/ui/03` 有三套 SVG 方案待选）
+4. 大屏限宽统一 —— 设置页 / 计划页补内容限宽（编辑器已有 880dp）
+5. 🐛 抽屉坞「AI」按钮错跳日记页（`DrawerSheet.kt:676`）
+6. ⑪ v3 插入扩展：拍照 / 音频（现为假占位 `[音频]()`）/ 网址卡片
+7. 三个巨型文件拆分（PlansScreen 1691 / DrawerSheet 1282 / HomeScreen 1148）
+8. 玻璃材质归档分支（`archive/glass-material-20261011`，要接回先修 blur 与 bleed 两坑）
+9. 待办页 v2 口袋：周年重复、Markdown `- [ ]` 联动、照片封面/分享海报/里程碑徽章（讨论过未采纳）
 
 **数据安全红线**：DB v7 真迁移已上（4→5→6→7），用户老数据零损失；**别再引入任何 destructive 回退**。
 删除一律先进回收站（除了空白草稿）。

@@ -9,10 +9,11 @@
 </p>
 <p align="center">
   <img src="docs/screenshots/tablet-settings.png" width="48%" alt="设置页">
-  <img src="docs/screenshots/drawer.png" width="24%" alt="手机端抽屉">
+  <img src="docs/screenshots/phone-trash.png" width="22%" alt="回收站">
+  <img src="docs/screenshots/drawer.png" width="22%" alt="手机端抽屉">
 </p>
 
-_截图取自小米平板 6 Pro（2880×1800，深色模式）。深色是可选皮肤，默认仍是纸感浅色。_
+_平板上是深色（可选皮肤，默认仍是纸感浅色）；手机是浅色。_
 
 ---
 

@@ -1,6 +1,12 @@
 package com.astelle.app.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -50,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +81,7 @@ import com.astelle.app.ui.components.AstelleSwitch
 import com.astelle.app.ui.components.GlassMenu
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.theme.CenteredLineHeight
+import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.Divider
 import com.astelle.app.ui.theme.Ink
 import com.astelle.app.ui.theme.InkSoft
@@ -99,10 +107,54 @@ fun SettingsScreen(
     // 设置页内的二级屏：回收站（2026-12-05）。不占新的导航目的地，
     // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
     var showTrash by rememberSaveable { mutableStateOf(false) }
-    if (showTrash) {
-        TrashPage(onBack = { showTrash = false })
-        return
+
+    // 一帧硬切看着割裂，补一层横滑转场：进回收站新页从右侧滑入，返回时反过来。
+    // SaveableStateHolder 是必须的 —— 不然从回收站回来时设置的滚动位置会弹回顶部。
+    val stateHolder = rememberSaveableStateHolder()
+    AnimatedContent(
+        targetState = showTrash,
+        transitionSpec = {
+            if (targetState) {
+                // 进：新页从右滑入（位移只有 1/4 宽，滑到底就成了"整页翻"）
+                (slideInHorizontally(tween(260, easing = BrandCurve)) { it / 4 } +
+                    fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(260, easing = BrandCurve)) { -it / 6 } +
+                        fadeOut(tween(140)))
+            } else {
+                // 回：新页从左滑入，旧页往右退
+                (slideInHorizontally(tween(260, easing = BrandCurve)) { -it / 6 } +
+                    fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(260, easing = BrandCurve)) { it / 4 } +
+                        fadeOut(tween(140)))
+            }
+        },
+        label = "settingsTrash",
+    ) { inTrash ->
+        stateHolder.SaveableStateProvider(if (inTrash) "trash" else "root") {
+            if (inTrash) {
+                TrashPage(onBack = { showTrash = false })
+            } else {
+                SettingsRoot(
+                    onBack = onBack,
+                    onOpenDrawer = onOpenDrawer,
+                    onOpenTrash = { showTrash = true },
+                )
+            }
+        }
     }
+}
+
+/**
+ * 设置页本体（从 [SettingsScreen] 里拆出来的，只为了给转场让路）。
+ * 除了「回收站」那一行的 onClick 改走参数，其余一个字节没动。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsRoot(
+    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
+    onOpenTrash: () -> Unit,
+) {
     // 和回收站二级屏共用同一个 ViewModel 实例，这里只要篇数当副标
     val trashViewModel: TrashViewModel = hiltViewModel()
     val trashCount by trashViewModel.count.collectAsState()
@@ -315,7 +367,7 @@ fun SettingsScreen(
                     } else {
                         "$trashCount 篇 · 30 天后自动清理"
                     },
-                    onClick = { showTrash = true },
+                    onClick = onOpenTrash,
                     trailing = {
                         Icon(
                             Icons.Outlined.ChevronRight,

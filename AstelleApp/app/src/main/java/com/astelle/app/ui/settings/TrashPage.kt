@@ -230,17 +230,20 @@ fun TrashPage(
     }
 }
 
-/** 一张回收站卡片：点行 = 恢复（无风险动作），右缘那枚才是「彻底删除」 */
+/**
+ * 一张回收站卡片：**整行不可点**，动作全交给右缘两枚按钮（2026-12-05 用户反馈：
+ * 点一下就恢复太容易误触）。
+ *
+ * 为什么连整行的按压反馈也一起删掉：留着暖色渐变却不响应点击，等于暗示"这里能点"。
+ * 只留两枚按钮各自的手感，反而把「哪两个动作能用」说得更清楚。
+ */
 @Composable
-private fun TrashRow(
+internal fun TrashRow(
     item: TrashSummary,
     onRestore: () -> Unit,
     onPurge: () -> Unit,
 ) {
     val colors = LocalAstelleColors.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val wash by animateFloatAsState(if (pressed) 1f else 0f, tween(120), label = "trashRowPress")
 
     Row(
         modifier = Modifier
@@ -248,8 +251,6 @@ private fun TrashRow(
             .padding(bottom = 10.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.paper)
-            .clickable(interactionSource = interaction, indication = null, onClick = onRestore)
-            .background(colors.paperWarm.copy(alpha = wash))
             .padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -284,6 +285,15 @@ private fun TrashRow(
             )
         }
         Spacer(Modifier.width(8.dp))
+        // 恢复：安静色（不是状态，不抢危险色的戏），和删除并排等距
+        IconButton(onClick = onRestore) {
+            Icon(
+                Icons.Outlined.RestoreFromTrash,
+                contentDescription = "恢复",
+                tint = colors.inkSoft,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         IconButton(onClick = onPurge) {
             Icon(
                 Icons.Outlined.DeleteOutline,

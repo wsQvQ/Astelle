@@ -37,7 +37,10 @@ fun GlassMenu(
         containerColor = SurfaceFloat,
         border = BorderStroke(1.dp, Divider),
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        // ⚠️ 0dp 而不是 8dp（2026-12-05）：展开动画期间每一帧都要重算一次 elevation 阴影，
+        // 低端机第一帧就掉（坑账 27「逐帧 shadowElevation = 卡顿元凶」）。
+        // 菜单本来就靠「纸白 + 1dp 描边」立起来，阴影不是它的语言，去掉反而更干净。
+        shadowElevation = 0.dp,
         properties = properties,
         content = content,
     )
