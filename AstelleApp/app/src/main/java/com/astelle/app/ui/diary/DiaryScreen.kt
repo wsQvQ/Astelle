@@ -40,12 +40,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.astelle.app.domain.logic.DiaryLogic
 import com.astelle.app.domain.model.DiaryMood
@@ -74,18 +74,52 @@ import java.time.YearMonth
  *
  * 这一版只做日历态；列表态与阅读/编辑态按计划后续接。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiaryScreen(
     onBack: () -> Unit,
     viewModel: DiaryViewModel = hiltViewModel(),
 ) {
-    val colors = LocalAstelleColors.current
-    val context = LocalContext.current
-    val ui by viewModel.state.collectAsState()
-    val month by viewModel.currentMonth.collectAsState()
     // 今天在每次重组时取一次就够（跨零点这种边界不值得为它挂定时器）
     val today = remember { LocalDate.now() }
+    val pane = viewModel.pane
+    val draft = viewModel.draft
+
+    // 进到某一天之后，返回键先退这一天，而不是把整页关掉
+    BackHandler(enabled = pane != DiaryPane.CALENDAR) { viewModel.back(today) }
+
+    when (pane) {
+        DiaryPane.READ -> draft?.let { d ->
+            DiaryReadPane(
+                draft = d,
+                onBack = { viewModel.back(today) },
+                onEdit = viewModel::startEdit,
+            )
+        }
+
+        DiaryPane.EDIT -> draft?.let { d ->
+            DiaryEditPane(
+                draft = d,
+                onBack = { viewModel.back(today) },
+                onTitle = viewModel::onTitle,
+                onContent = viewModel::onContent,
+                onMood = viewModel::toggleMood,
+            )
+        }
+
+        DiaryPane.CALENDAR -> DiaryCalendar(onBack = onBack, viewModel = viewModel, today = today)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiaryCalendar(
+    onBack: () -> Unit,
+    viewModel: DiaryViewModel,
+    today: LocalDate,
+) {
+    val colors = LocalAstelleColors.current
+    val ui by viewModel.state.collectAsState()
+    val month by viewModel.currentMonth.collectAsState()
 
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -168,15 +202,12 @@ fun DiaryScreen(
             MonthGrid(
                 ui = ui,
                 today = today,
-                onPick = { date ->
-                    // 编辑态下一段接；先给个诚实反馈，别让按钮点了没反应
-                    toast(context, "${date.monthValue}月${date.dayOfMonth}日 · 编辑页下一段接入")
-                },
+                onPick = { date -> viewModel.open(date, today) },
             )
             MonthReport(ui = ui, today = today)
             TodayCta(
                 hasToday = ui.isWritten(today),
-                onClick = { toast(context, "写今天 · 编辑页下一段接入") },
+                onClick = { viewModel.open(today, today) },
             )
             Spacer(Modifier.height(24.dp))
         }
@@ -504,8 +535,4 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             color = Accent,
         )
     }
-}
-
-private fun toast(context: android.content.Context, text: String) {
-    android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 }
