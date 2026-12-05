@@ -2,12 +2,14 @@ package com.astelle.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -108,24 +110,25 @@ fun SettingsScreen(
     // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
     var showTrash by rememberSaveable { mutableStateOf(false) }
 
-    // 一帧硬切看着割裂，补一层横滑转场：进回收站新页从右侧滑入，返回时反过来。
-    // SaveableStateHolder 是必须的 —— 不然从回收站回来时设置的滚动位置会弹回顶部。
+    // 二级屏转场：**新页不透明滑入、旧页原地不动不淡出**。
+    //
+    // 之前是「两页都做局部位移 + 交叉淡化」，中间帧必然出现两个页面的文字
+    // 叠在对方身上（"设置"和"回收站"打架），同时位移让位的地方会露出下层背景
+    // 一条灰带（用户 2026-12-05 实拍抓到）。改成 push 式覆盖：
+    // 旧页全程不透明地待着，新页整块盖上去 —— 任何一帧都只有一层文字，
+    // 也永远不会露出底色。位移只走 1/4 宽，够轻。
+    // SaveableStateHolder 仍然必须有：不然从回收站回来时设置页滚动位置会归零。
     val stateHolder = rememberSaveableStateHolder()
     AnimatedContent(
         targetState = showTrash,
         transitionSpec = {
+            val slide = tween<IntOffset>(280, easing = BrandCurve)
             if (targetState) {
-                // 进：新页从右滑入（位移只有 1/4 宽，滑到底就成了"整页翻"）
-                (slideInHorizontally(tween(260, easing = BrandCurve)) { it / 4 } +
-                    fadeIn(tween(180))) togetherWith
-                    (slideOutHorizontally(tween(260, easing = BrandCurve)) { -it / 6 } +
-                        fadeOut(tween(140)))
+                // 进：新页从右侧滑入盖住设置页
+                slideInHorizontally(slide) { it / 4 } togetherWith ExitTransition.None
             } else {
-                // 回：新页从左滑入，旧页往右退
-                (slideInHorizontally(tween(260, easing = BrandCurve)) { -it / 6 } +
-                    fadeIn(tween(180))) togetherWith
-                    (slideOutHorizontally(tween(260, easing = BrandCurve)) { it / 4 } +
-                        fadeOut(tween(140)))
+                // 回：设置页从左侧滑回来（它在"下面"，所以从左边进来）
+                slideInHorizontally(slide) { -it / 4 } togetherWith ExitTransition.None
             }
         },
         label = "settingsTrash",

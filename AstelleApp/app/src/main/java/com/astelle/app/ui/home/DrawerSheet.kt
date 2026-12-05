@@ -3,6 +3,8 @@ package com.astelle.app.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -91,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.astelle.app.domain.model.Folder
@@ -123,6 +127,27 @@ import java.util.Date
 import java.util.Locale
 
 /* ========================= 抽屉 ========================= */
+
+/**
+ * 抽屉里**每一行**共用的动画：进出场淡入淡出 + 位置移动走同一条弹簧。
+ *
+ * 为什么必须两类行共用（2026-12-05 用户实拍）：原先只有平铺卡片带 `animateItem`，
+ * 文件夹容器没带。切「全部 ⇄ 文件夹」视图时，容器是**瞬间出现并把后面的行顶开**，
+ * 而上面的卡片还在按弹簧慢慢上滑 —— 卡片滑到一半就被容器盖住了，
+ * 看着就是"小卡片来不及上滑就被下面盖住"。
+ *
+ * 弹簧取 MediumLow + 阻尼 0.78：默认值太硬（用户原话「过于快速生硬」），
+ * 这条慢一点但收得住，不会晃。
+ */
+private fun LazyItemScope.drawerRowMotion(): Modifier = Modifier.animateItem(
+    fadeInSpec = tween(200),
+    fadeOutSpec = tween(140),
+    placementSpec = spring(
+        dampingRatio = 0.78f,
+        stiffness = Spring.StiffnessMediumLow,
+        visibilityThreshold = IntOffset(0, 1),
+    ),
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -568,8 +593,7 @@ internal fun DrawerSheet(
             val toggledOn = collapsed.filterValues { it }.keys
             val collapsedKeys =
                 if (foldersOnly) (groups.map { it.key }.toSet() - toggledOn) else toggledOn
-            val rows = buildRows(groups, collapsedKeys, flat = flat)
-                // 文件夹视图：只留分类容器，收件箱的平铺卡不掺和
+            val rows = buildRows(groups, collapsedKeys, flat = flat)                // 文件夹视图：只留分类容器，收件箱的平铺卡不掺和
                 .filter { !foldersOnly || it is DrawerRow.FolderGroup }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -599,6 +623,7 @@ internal fun DrawerSheet(
                                 onRequestDelete = onRequestDelete,
                                 onMoveToFolder = onMoveNoteToFolder,
                                 compact = compactCards,
+                                modifier = drawerRowMotion(),
                             )
                             is DrawerRow.FlatNote -> NoteItem(
                                 note = row.summary,
@@ -611,7 +636,7 @@ internal fun DrawerSheet(
                                 onToggleFavorite = { onToggleFavorite(row.summary.id) },
                                 onRequestDelete = { onRequestDelete(row.summary.id) },
                                 onMoveToFolder = { onMoveNoteToFolder(row.summary.id, it) },
-                                modifier = Modifier.animateItem(),
+                                modifier = drawerRowMotion(),
                             )
                         }
                     }
@@ -734,9 +759,11 @@ private fun FolderCard(
     onMoveToFolder: (String, String?) -> Unit,
     /** 紧凑卡（用户 10-09 C）：透传给组内条目 */
     compact: Boolean = false,
+    /** 列表行的动画（`drawerRowMotion`）；容器和平铺卡片必须用同一条，否则会互相盖住 */
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 3.dp)
             // 这圈描边才是把整组「立起来」的东西。之前只调填色，
