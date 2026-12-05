@@ -1,6 +1,10 @@
 package com.astelle.app.ui.diary
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +47,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
@@ -106,7 +111,19 @@ fun DiaryScreen(
             )
         }
 
-        DiaryPane.CALENDAR -> DiaryCalendar(onBack = onBack, viewModel = viewModel, today = today)
+        DiaryPane.CALENDAR -> Box(Modifier.fillMaxSize()) {
+            when (viewModel.tab) {
+                DiaryTab.CALENDAR -> DiaryCalendar(onBack = onBack, viewModel = viewModel, today = today)
+                DiaryTab.LIST -> DiaryList(viewModel = viewModel, today = today)
+            }
+            DiaryTabPill(
+                selected = viewModel.tab,
+                onSelect = viewModel::selectTab,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 24.dp),
+            )
+        }
     }
 }
 
@@ -209,7 +226,8 @@ private fun DiaryCalendar(
                 hasToday = ui.isWritten(today),
                 onClick = { viewModel.open(today, today) },
             )
-            Spacer(Modifier.height(24.dp))
+            // 给底部胶囊让位：不留的话最后一行会被压在胶囊底下
+            Spacer(Modifier.height(84.dp))
         }
     }
 }
@@ -534,5 +552,139 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             fontWeight = FontWeight.Medium,
             color = Accent,
         )
+    }
+}
+
+/* ========================= 列表视图 ========================= */
+
+/**
+ * 列表视图：两列参差卡片，最近的在上。
+ *
+ * 用 `LazyVerticalStaggeredGrid` 而不是两列手排 —— 卡片高度天然不齐
+ * （有标题的比没标题的高），瀑布流才排得好看；实现也比分两列省事。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
+    val colors = LocalAstelleColors.current
+    val items by viewModel.recent.collectAsState()
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(colors.paperWarm)
+            .navigationBarsPadding(),
+    ) {
+        // 列表没有月历，标题条给一个轻的说明，不然顶上一片空
+        Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)) {
+            Text(
+                if (items.isEmpty()) "还没有记录" else "最近 ${items.size} 篇",
+                fontSize = 13.sp,
+                color = Muted,
+            )
+        }
+
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("从日历点一天，开始写第一页", fontSize = 13.sp, color = Ghost)
+            }
+        } else {
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalItemSpacing = 10.dp,
+            ) {
+                items(items, key = { it.id }) { item ->
+                    DiaryListCard(item = item, onClick = { viewModel.open(item.date, today) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiaryListCard(item: DiarySummary, onClick: () -> Unit) {
+    val colors = LocalAstelleColors.current
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.paper)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${item.date.monthValue}月${item.date.dayOfMonth}日",
+                fontSize = 11.sp,
+                color = Muted,
+            )
+            item.mood?.let { mood ->
+                Spacer(Modifier.width(4.dp))
+                Text(mood.emoji, fontSize = 11.sp)
+            }
+        }
+        Text(
+            item.displayTitle.ifBlank { "无标题" },
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 5.dp),
+        )
+        if (item.snippet.isNotBlank()) {
+            Text(
+                item.snippet,
+                fontSize = 12.sp,
+                lineHeight = 19.sp,
+                color = colors.inkSoft,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/* ========================= 底部胶囊 ========================= */
+
+/** `日历 | 列表` 两段胶囊，和「编辑｜预览」同款 */
+@Composable
+private fun DiaryTabPill(
+    selected: DiaryTab,
+    onSelect: (DiaryTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalAstelleColors.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.paper)
+            .border(1.dp, Divider, RoundedCornerShape(22.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        DiaryTab.entries.forEach { tab ->
+            val on = tab == selected
+            val interaction = remember(tab) { MutableInteractionSource() }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (on) com.astelle.app.ui.theme.PressGlow else Color.Transparent)
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(tab) }
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    if (tab == DiaryTab.CALENDAR) "日历" else "列表",
+                    fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                    color = if (on) Accent else Muted,
+                )
+            }
+        }
     }
 }

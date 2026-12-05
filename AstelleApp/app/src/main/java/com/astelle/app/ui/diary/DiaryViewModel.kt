@@ -48,6 +48,9 @@ data class DiaryMonthUi(
 /** 日记页三个态 */
 enum class DiaryPane { CALENDAR, READ, EDIT }
 
+/** 日历态里的两个视图（底部胶囊切换） */
+enum class DiaryTab { CALENDAR, LIST }
+
 /**
  * 正在看/写的那一天。
  *
@@ -107,6 +110,27 @@ class DiaryViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DiaryMonthUi(YearMonth.now()),
     )
+
+    /* ---------------- 列表视图 ---------------- */
+
+    var tab by mutableStateOf(DiaryTab.CALENDAR)
+        private set
+
+    fun selectTab(next: DiaryTab) {
+        tab = next
+    }
+
+    /**
+     * 列表视图的数据：**最近 90 天**，倒序。
+     *
+     * 为什么不按「当前月」取：列表是用来「翻最近写了什么」的，卡在月份边界上会让人
+     * 以为上个月底的东西丢了。90 天也是一个上限 —— 日记会一直长，不设窗口迟早要命。
+     */
+    val recent: StateFlow<List<DiarySummary>> = run {
+        val today = LocalDate.now()
+        repo.observeSummaries(today.minusDays(89), today)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
 
     fun previousMonth() {
         month.value = month.value.minusMonths(1)
