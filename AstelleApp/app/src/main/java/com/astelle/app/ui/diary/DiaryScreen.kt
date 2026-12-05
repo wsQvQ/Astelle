@@ -175,7 +175,6 @@ fun DiaryScreen(
             )
             MonthReport(ui = ui, today = today)
             TodayCta(
-                today = today,
                 hasToday = ui.isWritten(today),
                 onClick = { toast(context, "写今天 · 编辑页下一段接入") },
             )
@@ -484,7 +483,7 @@ private fun MonthReport(ui: DiaryMonthUi, today: LocalDate) {
 }
 
 @Composable
-private fun TodayCta(today: LocalDate, hasToday: Boolean, onClick: () -> Unit) {
+private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
@@ -497,8 +496,9 @@ private fun TodayCta(today: LocalDate, hasToday: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 只留动作本身：今天是几号，日历上那一格正套着橙圈，按钮里再说一遍是噪音
         Text(
-            if (hasToday) "继续写今天 · ${today.dayOfMonth} 日" else "写今天 · ${today.dayOfMonth} 日",
+            if (hasToday) "继续写今天" else "写今天",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             color = Accent,
