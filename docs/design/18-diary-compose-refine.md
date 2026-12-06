@@ -198,3 +198,14 @@ MarkdownEditorState
 - 纸外不再有任何常驻控件（原来那行「自动保存」并进工具条右侧）。
 - 顺手把正文从 `String` 换成 `TextFieldValue`，B / H 因此**能真的对选区生效**；
   图片走 `ImageStore` + 相册选择器，插 `![](images/…)`。
+
+
+### 9.1 键盘与大屏（2026-12-06 下午，平板实测）
+
+- **键盘弹起时整块收到键盘上方**：外层 `Modifier.then(if (imeVisible) Modifier.imePadding() else Modifier)`，
+  `imeVisible = WindowInsets.isImeVisible`。
+  ⚠️ 不要用 `WindowInsets.ime.getBottom()` 判断 —— MIUI 收起后不归零，页面会永远矮一截（手册坑 27）。
+- **大屏限宽**：纸卡与心情行都套 `widthIn(max = 720.dp)` 并居中。平板 862dp 宽，一行字横着读完要甩头。
+- 实测（小米平板 6 Pro，1800×2880 / 334dpi）：纸卡底边正好落在键盘上沿，工具条仍可见，中间无空隙。
+- 待查：屏幕左缘有一条约 55~85px 的细竖线（手机与平板都出现，只在日记页），怀疑是系统的滚动/手势提示，
+  尚未定位。

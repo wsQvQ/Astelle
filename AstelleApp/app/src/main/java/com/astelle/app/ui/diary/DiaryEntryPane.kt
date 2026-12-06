@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -86,6 +91,9 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** 大屏上纸卡的限宽：一行字超过这个宽度，读起来要来回扫头（和编辑器侧栏同一把尺） */
+private val DiaryContentMaxWidth = 720.dp
 
 /** 编辑区那张「纸」的圆角。阅读态用的是同一张，切换时视觉不跳 */
 private val PaperShape = RoundedCornerShape(16.dp)
@@ -235,6 +243,11 @@ internal fun DiaryEditPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    // ⚠️ 别用 WindowInsets.ime.getBottom() 判断键盘：MIUI 收起后不一定归零（手册坑 27），
+    // 会让页面永远矮一截。用 Compose 的 isImeVisible
+    @OptIn(ExperimentalLayoutApi::class)
+    val imeVisible = WindowInsets.isImeVisible
+
     // 正文必须带选区：B / H 要能「选中的几个字加粗」，纯 String 做不到
     var field by remember(draft.id) {
         mutableStateOf(TextFieldValue(draft.content, TextRange(draft.content.length)))
@@ -275,17 +288,26 @@ internal fun DiaryEditPane(
             action = { ShareButton() },
         )
 
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                // 键盘弹起时整块收到键盘上方；收起时不套（套了会被残留 inset 吊在空中）
+                .then(if (imeVisible) Modifier.imePadding() else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
 
             // 心情：独立一行、在纸外（与写字板块分开）
             MoodRow(
                 selected = draft.mood,
                 onPick = onMood,
-                modifier = Modifier.padding(vertical = 10.dp),
+                // 大屏限宽：一屏 862dp，写完一行要横着读很远
+                modifier = Modifier.widthIn(max = DiaryContentMaxWidth).padding(vertical = 10.dp),
             )
 
             Column(
                 Modifier
+                    .widthIn(max = DiaryContentMaxWidth)
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(PaperShape)
