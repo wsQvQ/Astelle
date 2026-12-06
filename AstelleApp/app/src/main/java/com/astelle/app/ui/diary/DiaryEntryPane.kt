@@ -1,15 +1,10 @@
 package com.astelle.app.ui.diary
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,12 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +56,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +65,10 @@ import com.astelle.app.domain.model.DiaryMood
 import com.astelle.app.ui.components.GlassMenu
 import com.astelle.app.ui.components.MenuDivider
 import com.astelle.app.ui.components.MenuRow
+import com.astelle.app.data.editor.EditResult
+import com.astelle.app.data.editor.MarkdownEditing
+import com.astelle.app.data.image.ImageStore
+import com.astelle.app.data.settings.SettingsStore
 import com.astelle.app.ui.home.MarkdownBody
 import com.astelle.app.ui.settings.QuietIconBtn
 import com.astelle.app.ui.theme.Accent
@@ -80,7 +83,9 @@ import com.astelle.app.ui.theme.LocalAstelleColors
 import com.astelle.app.ui.theme.Muted
 import com.astelle.app.ui.theme.Paper
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 编辑区那张「纸」的圆角。阅读态用的是同一张，切换时视觉不跳 */
 private val PaperShape = RoundedCornerShape(16.dp)
@@ -209,13 +214,13 @@ private fun DateHeadline(date: LocalDate, mood: DiaryMood?) {
 /* ========================= 编辑态 ========================= */
 
 /**
- * 编辑态：标题 + 五档心情 + **Markdown 源码**，500ms 静默自动保存。
+ * 编辑态。
  *
- * 2026-12-05/06 外观改造：
- * - 标题/心情/正文**收进同一张纸**（`Paper` 圆角 16dp + 1dp 描边），
- *   整页仍是暖纸底 —— 一眼看出"是在这张纸上写字"
- * - 心情改描边胶囊，选中时按用户指定的动效：文字淡出 → 表情由极小透明放大 → 摇两下
- * - 纸的右下角一枚球形加号，点开**插入面板**（图片 / 分隔线 / 待办清单；语音占位灰着）
+ * 版式（用户 2026-12-06 定）：
+ * - **心情独立一行、在纸卡上方** —— 它属于"这一天的标注"，不属于"写字的那块"
+ * - 纸卡里只有：标题 / 正文 / 一条发丝线 / **工具条**
+ * - **工具条在纸内**（用户选的「在纸内」那版）：图片 · B · H，右侧挂字数
+ * - 纸铺满可视高度，内容多时**纸内自己滚**，工具条钉在纸底
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -228,7 +233,35 @@ internal fun DiaryEditPane(
 ) {
     val colors = LocalAstelleColors.current
     val context = LocalContext.current
-    var panelOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    // 正文必须带选区：B / H 要能「选中的几个字加粗」，纯 String 做不到
+    var field by remember(draft.id) {
+        mutableStateOf(TextFieldValue(draft.content, TextRange(draft.content.length)))
+    }
+
+    /** 一次工具条动作 = 一次文本变更，统一走 onContent（自动保存与撤销都认这条路） */
+    fun applyEdit(r: EditResult?) {
+        if (r == null) return
+        field = TextFieldValue(r.text, TextRange(r.selectStart, r.selectEnd))
+        onContent(r.text)
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val quality = SettingsStore(context).imageQuality
+            val relative = withContext(Dispatchers.IO) {
+                ImageStore.importImage(context, uri, quality.maxDim, quality.quality)
+            }
+            if (relative != null) {
+                val cur = field
+                applyEdit(MarkdownEditing.insertBlock(cur.text, cur.selection.min, "![]($relative)"))
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -239,29 +272,32 @@ internal fun DiaryEditPane(
         DiarySubBar(
             title = longDateLabel(draft.date),
             onBack = onBack,
-            action = {
-                ShareButton()
-                TextButton(onClick = onBack) {
-                    Text("完成", fontSize = 14.sp, color = Accent, fontWeight = FontWeight.Medium)
-                }
-            },
+            action = { ShareButton() },
         )
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+
+            // 心情：独立一行、在纸外（与写字板块分开）
+            MoodRow(
+                selected = draft.mood,
+                onPick = onMood,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(PaperShape)
+                    .background(colors.paper)
+                    .border(1.dp, Divider, PaperShape),
+            ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        // 纸比页面底亮一档，靠圆角与描边立起来（不靠阴影）
-                        .clip(PaperShape)
-                        .background(colors.paper)
-                        .border(1.dp, Divider, PaperShape)
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
                 ) {
                     BasicTextField(
                         value = draft.title,
@@ -282,13 +318,14 @@ internal fun DiaryEditPane(
                         },
                     )
 
-                    Spacer(Modifier.height(14.dp))
-                    MoodPicker(selected = draft.mood, onPick = onMood)
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     BasicTextField(
-                        value = draft.content,
-                        onValueChange = onContent,
+                        value = field,
+                        onValueChange = {
+                            field = it
+                            onContent(it.text)
+                        },
                         textStyle = TextStyle(
                             fontSize = 15.sp,
                             lineHeight = 26.sp,
@@ -297,69 +334,43 @@ internal fun DiaryEditPane(
                         cursorBrush = SolidColor(Accent),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 300.dp),
+                            .heightIn(min = 220.dp),
                         decorationBox = { inner ->
-                            if (draft.content.isEmpty()) {
-                                Text(
-                                    "今天怎么样？支持 Markdown：# 标题 · **粗体** · - 列表",
-                                    fontSize = 15.sp,
-                                    lineHeight = 26.sp,
-                                    color = Ghost,
-                                )
+                            if (field.text.isEmpty()) {
+                                Text("今天怎么样？", fontSize = 15.sp, lineHeight = 26.sp, color = Ghost)
                             }
                             inner()
                         },
                     )
-
-                    if (draft.mood == null) {
-                        Text(
-                            "可以选一个心情，也可以不选",
-                            fontSize = 11.sp,
-                            color = Ghost.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
                 }
 
-                // ── 球形加号：骑在纸的右下角（故意溢出纸边 16dp）──
-                InsertFab(
-                    open = panelOpen,
-                    onToggle = { panelOpen = !panelOpen },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 10.dp)
-                        .graphicsLayer { translationY = 16.dp.toPx() },
-                )
-
-                // ── 插入面板：从加号上方升起 ──
-                // 放在单独的 composable 里：直接写在这里会被解析成 `ColumnScope.AnimatedVisibility`
-                // （外层滚动 Column 的隐式接收者比顶层函数更近），Kotlin 会选错重载
-                InsertPanelSlot(
-                    visible = panelOpen,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 4.dp, bottom = 56.dp),
+                EditToolbarInsidePaper(
+                    charCount = field.text.length,
                     onImage = {
-                        panelOpen = false
-                        toast(context, "图片插入 · 下一段接入（要接首页那套编辑器）")
+                        imagePicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
                     },
-                    onRule = {
-                        panelOpen = false
-                        onContent(appendBlock(draft.content, "\n---\n"))
+                    onBold = {
+                        val cur = field
+                        val s = cur.selection.min
+                        val e = cur.selection.max
+                        applyEdit(
+                            if (s == e) {
+                                // 没选区：插一对星号，光标落中间，直接打字就是粗体
+                                MarkdownEditing.insert(cur.text, s, "****", 2)
+                            } else {
+                                MarkdownEditing.wrap(cur.text, s, e, "**", "**")
+                            },
+                        )
                     },
-                    onChecklist = {
-                        panelOpen = false
-                        onContent(appendBlock(draft.content, "\n- [ ] "))
+                    onHeading = {
+                        val cur = field
+                        applyEdit(MarkdownEditing.toggleLinePrefix(cur.text, cur.selection.min, "## "))
                     },
                 )
             }
 
-            Text(
-                "${draft.charCount} 字 · 自动保存",
-                fontSize = 11.sp,
-                color = Ghost,
-                modifier = Modifier.padding(top = 14.dp, start = 2.dp, bottom = 40.dp),
-            )
         }
     }
 }
@@ -423,122 +434,6 @@ private fun ShareButton() {
     }
 }
 
-/** 44dp 球形加号。开合时转 45° 变成 ×，一眼看出"再点一下就收" */
-@Composable
-private fun InsertFab(
-    open: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val rotation = remember { Animatable(0f) }
-    LaunchedEffect(open) {
-        rotation.animateTo(if (open) 45f else 0f, tween(200, easing = BrandCurve))
-    }
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier
-            .size(44.dp)
-            .graphicsLayer { rotationZ = rotation.value }
-            .clip(RoundedCornerShape(50))
-            .background(Accent)
-            .clickable(interactionSource = interaction, indication = null, onClick = onToggle),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Outlined.Remove,
-            contentDescription = if (open) "收起插入面板" else "插入内容",
-            tint = Paper,
-            modifier = Modifier.size(18.dp),
-        )
-        // 竖线单独画：两条线合成一个 +，转 45° 就是 ×，比换图标更连贯
-        Box(
-            Modifier
-                .size(18.dp)
-                .graphicsLayer { rotationZ = -90f },
-        ) {
-            Icon(
-                Icons.Outlined.Remove,
-                contentDescription = null,
-                tint = Paper,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
-}
-
-/** 面板的显隐与进出场。单独一层是为了让 `AnimatedVisibility` 走顶层重载 */
-@Composable
-private fun InsertPanelSlot(
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-    onImage: () -> Unit,
-    onRule: () -> Unit,
-    onChecklist: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(140)) + slideInVertically(tween(180, easing = BrandCurve)) { it / 5 },
-        exit = fadeOut(tween(110)) + slideOutVertically(tween(140, easing = BrandCurve)) { it / 6 },
-        modifier = modifier,
-    ) {
-        InsertPanel(
-            onDismiss = { },
-            onImage = onImage,
-            onRule = onRule,
-            onChecklist = onChecklist,
-        )
-    }
-}
-
-/** 插入面板：小卡一张，四项。语音留灰位（用户：语音以后再说） */
-@Composable
-private fun InsertPanel(
-    onDismiss: () -> Unit,
-    onImage: () -> Unit,
-    onRule: () -> Unit,
-    onChecklist: () -> Unit,
-) {
-    val colors = LocalAstelleColors.current
-    Column(
-        Modifier
-            .width(168.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.surfaceFloat)
-            .border(1.dp, Divider, RoundedCornerShape(14.dp))
-            .padding(vertical = 6.dp),
-    ) {
-        PanelItem("图片", Icons.Outlined.Image, onClick = onImage)
-        PanelItem("分隔线", Icons.Outlined.Remove, onClick = onRule)
-        PanelItem("待办清单", Icons.AutoMirrored.Outlined.List, onClick = onChecklist)
-        PanelItem("语音", Icons.Outlined.Mic, enabled = false, onClick = onDismiss)
-    }
-}
-
-@Composable
-private fun PanelItem(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val tint = if (enabled) InkSoft else Ghost.copy(alpha = 0.6f)
-    Row(
-        Modifier
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(
-            if (enabled) label else "$label（以后）",
-            fontSize = 13.sp,
-            color = tint,
-            style = TextStyle(lineHeightStyle = CenteredLineHeight),
-        )
-    }
-}
-
 /**
  * 心情胶囊。
  *
@@ -549,11 +444,15 @@ private fun PanelItem(
  * 文字淡出(120ms) → 表情 scale 0.15→1.12、alpha 0→1 → 回弹到 1 → 摇两下(±7°)，总 640ms。
  */
 @Composable
-private fun MoodPicker(selected: DiaryMood?, onPick: (DiaryMood) -> Unit) {
+private fun MoodRow(
+    selected: DiaryMood?,
+    onPick: (DiaryMood) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalAstelleColors.current
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     Row(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         DiaryMood.entries.forEach { mood ->
@@ -647,6 +546,71 @@ private fun MoodCapsule(
                 rotationZ = shake.value
             },
         )
+    }
+}
+
+/**
+ * 纸内工具条：一条发丝线 + 三个动作 + 右侧字数。
+ *
+ * 只三样（用户 2026-12-06 定）：**图片 / B / H**。
+ * 转 MD 与 AI 都先不做 —— 那两块要等整个体系重做，先不放进来占位置。
+ */
+@Composable
+private fun EditToolbarInsidePaper(
+    charCount: Int,
+    onImage: () -> Unit,
+    onBold: () -> Unit,
+    onHeading: () -> Unit,
+) {
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ToolIcon("插入图片", Icons.Outlined.Image, onImage)
+            ToolText("加粗", "B", FontWeight.Bold, onBold)
+            ToolText("标题", "H", FontWeight.SemiBold, onHeading)
+            Spacer(Modifier.weight(1f))
+            Text("$charCount 字 · 已保存", fontSize = 11.sp, color = Ghost)
+        }
+    }
+}
+
+@Composable
+private fun ToolIcon(
+    desc: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = desc, tint = InkSoft, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun ToolText(
+    desc: String,
+    label: String,
+    weight: FontWeight,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 15.sp, fontWeight = weight, color = InkSoft)
     }
 }
 
