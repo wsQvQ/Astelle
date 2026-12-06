@@ -2,6 +2,7 @@ package com.astelle.app.ui.diary
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -93,7 +94,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 大屏上纸卡的限宽：一行字超过这个宽度，读起来要来回扫头（和编辑器侧栏同一把尺） */
-private val DiaryContentMaxWidth = 720.dp
+internal val DiaryContentMaxWidth = 720.dp
 
 /** 编辑区那张「纸」的圆角。阅读态用的是同一张，切换时视觉不跳 */
 private val PaperShape = RoundedCornerShape(16.dp)
@@ -500,11 +501,15 @@ private fun MoodCapsule(
             shake.animateTo(7f, tween(140, easing = BrandCurve))
             shake.animateTo(0f, tween(140, easing = BrandCurve))
         } else {
-            // 取消选中：直接回位，**不摇**（取消不该有奖励感）
-            textAlpha.animateTo(1f, tween(120))
-            emojiScale.snapTo(0.15f)
-            emojiAlpha.snapTo(0f)
+            // 取消选中：**反向也走一遍**，不硬切（用户 2026-12-06：从表情回文字也得丝滑）。
+            // 表情缩小淡出、文字同步淡入，两者交叉 —— 只在最后才缩回初始尺寸，
+            // 否则会先"啪"地变成一粒点再淡出
             shake.snapTo(0f)
+            scope.launch { emojiAlpha.animateTo(0f, tween(130, easing = FastOutSlowInEasing)) }
+            emojiScale.animateTo(0.55f, tween(150, easing = FastOutSlowInEasing))
+            textAlpha.animateTo(1f, tween(190, easing = FastOutSlowInEasing))
+            // 已经看不见了才归位，供下次生长
+            emojiScale.snapTo(0.15f)
         }
     }
 
@@ -611,7 +616,7 @@ private fun ToolText(
 private fun longDateLabel(date: LocalDate): String =
     "${date.monthValue}月${date.dayOfMonth}日 · ${weekdayLabel(date)}"
 
-private fun weekdayLabel(date: LocalDate): String =
+internal fun weekdayLabel(date: LocalDate): String =
     listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[date.dayOfWeek.value - 1]
 
 /** 在正文末尾追加一段（换行补齐）；没有选区支持时的最简插入 */

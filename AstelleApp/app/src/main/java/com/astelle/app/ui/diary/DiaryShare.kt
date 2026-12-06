@@ -2,7 +2,13 @@ package com.astelle.app.ui.diary
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Image
@@ -13,7 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.astelle.app.ui.theme.Divider
+import com.astelle.app.ui.theme.Ghost
+import com.astelle.app.ui.theme.InkSoft
+import com.astelle.app.ui.theme.Muted
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -82,6 +96,43 @@ internal fun DiaryShareButton(
                 content = draft.content,
                 graphicsLayer = graphicsLayer,
                 onHeightChanged = { canvasHeightPx = it },
+                // 抬头：日期 + 当天心情（分享出去的图得能自己说明是哪一天）
+                header = {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 26.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${draft.date.monthValue}月${draft.date.dayOfMonth}日 · ${weekdayLabel(draft.date)}",
+                            fontSize = 12.sp,
+                            color = Muted,
+                        )
+                        draft.mood?.let { mood ->
+                            Text(
+                                "   ${mood.emoji} ${mood.label}",
+                                fontSize = 12.sp,
+                                color = InkSoft,
+                            )
+                        }
+                    }
+                },
+                // 落款：品牌 + 年份，一行小字压在发丝线下
+                footer = {
+                    Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Divider.copy(alpha = 0.5f)),
+                        )
+                        Text(
+                            "Astelle · ${draft.date.year}",
+                            fontSize = 11.sp,
+                            color = Ghost,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                    }
+                },
             )
         }
         // 画布量出高度之后再等一小会儿：正文里的图片是异步加载的，

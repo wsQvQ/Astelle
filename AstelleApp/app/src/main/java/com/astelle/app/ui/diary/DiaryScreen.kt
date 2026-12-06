@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +72,9 @@ import com.astelle.app.ui.theme.PaperWarm
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** 月历与月报的最大宽度：7 列 × 正方形格子，太宽会变成一堆大方块 */
+private val CalendarGridMaxWidth = 460.dp
+
 /**
  * 日记页 · 日历态（2026-12-05 第 2 段）。
  *
@@ -111,18 +115,41 @@ fun DiaryScreen(
             )
         }
 
-        DiaryPane.CALENDAR -> Box(Modifier.fillMaxSize()) {
-            when (viewModel.tab) {
-                DiaryTab.CALENDAR -> DiaryCalendar(onBack = onBack, viewModel = viewModel, today = today)
-                DiaryTab.LIST -> DiaryList(viewModel = viewModel, today = today)
+        // 上下分栏：上面是滚动内容，下面是**独立占位**的操作区。
+        // 之前操作区是叠在滚动内容上的（Box 叠层），内容短时月报会被按钮压住 ——
+        // 平板实拍抓到过。分栏之后两者永远不重叠，也不用手动算留白。
+        DiaryPane.CALENDAR -> Column(
+            Modifier
+                .fillMaxSize()
+                // 底部操作区没有自己的底色，不铺一层就会透出下面的首页编辑器
+                // （2026-12-06 实拍：下面露出了首页的格式工具栏）
+                .background(LocalAstelleColors.current.paperWarm),
+        ) {
+            Box(Modifier.weight(1f)) {
+                when (viewModel.tab) {
+                    DiaryTab.CALENDAR -> DiaryCalendar(onBack = onBack, viewModel = viewModel, today = today)
+                    DiaryTab.LIST -> DiaryList(viewModel = viewModel, today = today)
+                }
             }
-            DiaryTabPill(
-                selected = viewModel.tab,
-                onSelect = viewModel::selectTab,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 24.dp),
-            )
+            val ui by viewModel.state.collectAsState()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (viewModel.tab == DiaryTab.CALENDAR) {
+                    Box(Modifier.widthIn(max = CalendarGridMaxWidth).fillMaxWidth()) {
+                        TodayCta(
+                            hasToday = ui.isWritten(today),
+                            onClick = { viewModel.open(today, today) },
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                DiaryTabPill(selected = viewModel.tab, onSelect = viewModel::selectTab)
+            }
         }
     }
 }
@@ -191,14 +218,9 @@ private fun DiaryCalendar(
                 navigationIcon = {
                     QuietIconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "返回", onBack)
                 },
-                actions = {
-                    MonthSwitcher(
-                        month = month,
-                        canGoNext = month.isBefore(YearMonth.now()),
-                        onPrev = viewModel::previousMonth,
-                        onNext = viewModel::nextMonth,
-                    )
-                },
+                // 月份导航挪进内容区（见下）：顶栏只留返回与标题。
+                // 大屏上顶栏是全宽的，标题贴左、按钮贴右，中间会空出一大片
+                actions = {},
                 colors = TopAppBarDefaults.largeTopAppBarColors(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
@@ -213,7 +235,20 @@ private fun DiaryCalendar(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // 大屏限宽：平板 862dp 宽，整页摊开就是"手机版放大"，格子和行距全失真
+            Column(
+                Modifier
+                    .widthIn(max = DiaryContentMaxWidth)
+                    .fillMaxWidth(),
+            ) {
+            MonthSwitcher(
+                month = month,
+                canGoNext = month.isBefore(YearMonth.now()),
+                onPrev = viewModel::previousMonth,
+                onNext = viewModel::nextMonth,
+            )
             YearStrip(month = month)
             WeekdayHeader()
             MonthGrid(
@@ -222,12 +257,8 @@ private fun DiaryCalendar(
                 onPick = { date -> viewModel.open(date, today) },
             )
             MonthReport(ui = ui, today = today)
-            TodayCta(
-                hasToday = ui.isWritten(today),
-                onClick = { viewModel.open(today, today) },
-            )
-            // 给底部胶囊让位：不留的话最后一行会被压在胶囊底下
-            Spacer(Modifier.height(84.dp))
+            Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
@@ -335,7 +366,10 @@ private fun MonthGrid(
     val rows = cells.chunked(7)
 
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        Modifier
+            .widthIn(max = CalendarGridMaxWidth)
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         rows.forEach { week ->
@@ -447,6 +481,7 @@ private fun MonthReport(ui: DiaryMonthUi, today: LocalDate) {
 
     Column(
         Modifier
+            .widthIn(max = CalendarGridMaxWidth)
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 16.dp)
             .clip(RoundedCornerShape(16.dp))
@@ -592,7 +627,7 @@ private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalItemSpacing = 10.dp,
             ) {

@@ -60,6 +60,13 @@ internal fun ExportImageCanvas(
     onHeightChanged: (Int) -> Unit = {},
     /** 图片 drawable 的就绪状态出口（⑫）：抓图前要等全部 hasResult */
     onImageDrawables: (List<AsyncDrawable>) -> Unit = {},
+    /**
+     * 标题上方的抬头（可选）。日记用它放「日期 · 心情」；
+     * 首页不传 = 行为完全不变。
+     */
+    header: (@Composable () -> Unit)? = null,
+    /** 正文下方的落款（可选）。日记用它放品牌角标 */
+    footer: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(LocalDensity provides EXPORT_DENSITY) {
@@ -86,6 +93,7 @@ internal fun ExportImageCanvas(
                 .background(Paper)
                 .padding(horizontal = 72.dp, vertical = 64.dp),
         ) {
+            header?.invoke()
             if (title.isNotBlank()) {
                 // 26sp = 52px，比正文（32px）大一档半：图片是要拿去分享的页面，
                 // 笔记标题得是页面上最重的一行；但也不追到正文 # 一级标题（约 64px）
@@ -111,6 +119,7 @@ internal fun ExportImageCanvas(
                 modifier = Modifier.fillMaxWidth(),
                 onImageDrawables = onImageDrawables,
             )
+            footer?.invoke()
         }
     }
 }
