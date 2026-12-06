@@ -127,7 +127,7 @@ internal fun DiaryReadPane(
             title = "",
             onBack = onBack,
             action = {
-                ShareButton()
+                DiaryShareButton(draft) { }
                 TextButton(onClick = onEdit) {
                     Text("编辑", fontSize = 14.sp, color = Accent, fontWeight = FontWeight.Medium)
                 }
@@ -285,7 +285,7 @@ internal fun DiaryEditPane(
         DiarySubBar(
             title = longDateLabel(draft.date),
             onBack = onBack,
-            action = { ShareButton() },
+            action = { DiaryShareButton(draft) { msg -> toast(context, msg) } },
         )
 
         Column(
@@ -425,35 +425,6 @@ private fun DiarySubBar(
         actions = { action() },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
     )
-}
-
-/**
- * 分享入口。点了先问一句「长图还是 Markdown」——两条都走系统分享。
- *
- * 目前两条都是占位提示：真正的导出在阶段 B（复用首页那套导出画布）。
- */
-@Composable
-private fun ShareButton() {
-    val context = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        QuietIconBtn(Icons.Outlined.Share, "分享") { open = true }
-        GlassMenu(expanded = open, onDismissRequest = { open = false }) {
-            MenuRow(label = "长图", icon = Icons.Outlined.Image) {
-                open = false
-                toast(context, "分享长图 · 阶段 B 接入")
-            }
-            MenuRow(label = "Markdown 文件", icon = Icons.AutoMirrored.Outlined.List) {
-                open = false
-                toast(context, "导出 .md · 阶段 B 接入")
-            }
-            MenuDivider()
-            MenuRow(label = "复制纯文本", icon = Icons.Outlined.Remove) {
-                open = false
-                toast(context, "复制纯文本 · 阶段 B 接入")
-            }
-        }
-    }
 }
 
 /**

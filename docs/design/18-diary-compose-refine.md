@@ -209,3 +209,18 @@ MarkdownEditorState
 - 实测（小米平板 6 Pro，1800×2880 / 334dpi）：纸卡底边正好落在键盘上沿，工具条仍可见，中间无空隙。
 - 待查：屏幕左缘有一条约 55~85px 的细竖线（手机与平板都出现，只在日记页），怀疑是系统的滚动/手势提示，
   尚未定位。
+
+
+### 9.2 分享（2026-12-06 下午，已上线）
+
+| 项 | 实现 |
+|---|---|
+| **长图** | 复用首页 `ExportImageCanvas`（同一份 Markdown 渲染，不另写第二套）→ `GraphicsLayer.toImageBitmap()` → PNG 存 `cache/share/` → FileProvider → 系统分享 |
+| **Markdown 文件** | 带 YAML 头（`date` / `mood`）+ 标题作 H1，存 `.md` → 同样走文件分享 |
+| **复制纯文本** | 顺带加的，标题 + 正文进剪贴板 |
+| 新增设施 | `AndroidManifest` 加 `FileProvider`（authority `${applicationId}.fileprovider`），`res/xml/file_paths.xml` 只放出 `cache/share/` |
+
+平板实测：菜单三项正常；长图 1440×650、标题与正文完整；`.md` 内容正确（`mood: happy`）。
+
+**已知不足**：长图目前只有**标题 + 正文**（跟着当前皮肤深浅），缺日期抬头、心情、品牌角标 ——
+这几样要在导出画布上加一层抬头，属于下一步。
