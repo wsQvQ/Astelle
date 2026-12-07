@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# 签名密钥（丢了就再也无法覆盖安装，务必自己备份两处）
+keystore.properties
+keystore/*.jks

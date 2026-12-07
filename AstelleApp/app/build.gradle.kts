@@ -1,9 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+// 签名配置从 keystore.properties 读（**不进仓库**，见 .gitignore）。
+// 文件缺失时 signingConfigs 为空 —— 别人 clone 下来照样能 debug 构建，不因为缺密钥而炸
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -16,21 +25,43 @@ android {
         targetSdk = 36
         // versionCode 由版本号推导：1.20.1 → 1*10000 + 20*100 + 1 = 12001。
         // Android 要求它单调递增且是整数，手工填容易和 versionName 对不上
-        versionCode = 12001
-        versionName = "1.20.1"
+        versionCode = 12100
+        versionName = "1.21.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // 个人项目：**先不混淆**。R8 会咬 Room/Hilt/Markdown 的反射点，
+            // 一旦漏 keep 规则就是"装上去才崩"的 bug；包 19MB 也不疼。
+            // 真要上架再开，并且必须真机跑一遍日记/回收站/导出。
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
     }
+    // release 不跑 lintVital：它要额外拉 lint-gradle 包，个人项目每条命令都等下载不值。
+    // 真要查 lint 还是手动跑 `./gradlew :app:lintDebug`
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
