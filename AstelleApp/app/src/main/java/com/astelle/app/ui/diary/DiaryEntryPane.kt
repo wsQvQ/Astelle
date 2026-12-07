@@ -315,12 +315,11 @@ internal fun DiaryEditPane(
                     .background(colors.paper)
                     .border(1.dp, Divider, PaperShape),
             ) {
+                // 标题单独一行（不滚；单行输入本来也不会长）
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp),
                 ) {
                     BasicTextField(
                         value = draft.title,
@@ -340,32 +339,36 @@ internal fun DiaryEditPane(
                             inner()
                         },
                     )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    BasicTextField(
-                        value = field,
-                        onValueChange = {
-                            field = it
-                            onContent(it.text)
-                        },
-                        textStyle = TextStyle(
-                            fontSize = 15.sp,
-                            lineHeight = 26.sp,
-                            color = Ink,
-                        ),
-                        cursorBrush = SolidColor(Accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 220.dp),
-                        decorationBox = { inner ->
-                            if (field.text.isEmpty()) {
-                                Text("今天怎么样？", fontSize = 15.sp, lineHeight = 26.sp, color = Ghost)
-                            }
-                            inner()
-                        },
-                    )
+                    Spacer(Modifier.height(10.dp))
                 }
+
+                // 正文：**高度有界 + 自己滚**（这是修「光标跑到视口外没人管」的关键）。
+                // 以前外层套 verticalScroll、正文框 heightIn(min=220) 没有高度上限 ——
+                // 它不会内部滚动，写到最后一行时光标沉到键盘下面，只能手动滑。
+                // 现在正文框 fillMaxSize 拿到确定高度，CoreTextField 自己保证光标可见。
+                BasicTextField(
+                    value = field,
+                    onValueChange = {
+                        field = it
+                        onContent(it.text)
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 15.sp,
+                        lineHeight = 26.sp,
+                        color = Ink,
+                    ),
+                    cursorBrush = SolidColor(Accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    decorationBox = { inner ->
+                        if (field.text.isEmpty()) {
+                            Text("今天怎么样？", fontSize = 15.sp, lineHeight = 26.sp, color = Ghost)
+                        }
+                        inner()
+                    },
+                )
 
                 EditToolbarInsidePaper(
                     charCount = field.text.length,
