@@ -156,6 +156,18 @@ class DiaryViewModel @Inject constructor(
      * 打开某一天（16 号文档 §2 的三条进入方式）：
      * 空白的一天 → 直接编辑；今天 → 继续编辑；过去的日子 → 先给阅读态。
      */
+    /**
+     * 删掉某一天的日记（硬删）。
+     *
+     * 日记**不进回收站**：`diary_entries` 没有 deletedAt 列（见 20 号方案 §2 的取舍），
+     * 所以 UI 那侧必须把"删了就找不回来"写进确认弹窗。
+     */
+    fun deleteDay(date: LocalDate) {
+        viewModelScope.launch {
+            repo.delete(date)
+        }
+    }
+
     fun open(date: LocalDate, today: LocalDate) {
         if (!DiaryLogic.isWritable(date, today)) return
         viewModelScope.launch {

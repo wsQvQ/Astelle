@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -72,6 +73,11 @@ import com.astelle.app.ui.theme.PaperWarm
 import java.time.LocalDate
 import java.time.YearMonth
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.mutableStateOf
+import com.astelle.app.ui.components.GlassAlertDialog
+import androidx.compose.runtime.setValue
 /** 月历与月报的最大宽度：7 列 × 正方形格子，太宽会变成一堆大方块 */
 private val CalendarGridMaxWidth = 460.dp
 
@@ -203,18 +209,9 @@ private fun DiaryCalendar(
                 },
         ) {
             LargeTopAppBar(
-                title = {
-                    Text(
-                        "日记",
-                        style = TextStyle(
-                            fontSize = (34f - 16f * scrollBehavior.state.collapsedFraction).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Ink,
-                            lineHeightStyle = CenteredLineHeight,
-                        ),
-                        modifier = Modifier.padding(start = 2.dp),
-                    )
-                },
+                // 大标题已经搬进内容区（和日历同宽同左缘）。顶栏留空，
+                // 否则平板上会出现两个「日记」：一个贴左、一个跟内容居中
+                title = {},
                 navigationIcon = {
                     QuietIconBtn(Icons.AutoMirrored.Outlined.ArrowBack, "返回", onBack)
                 },
@@ -240,22 +237,50 @@ private fun DiaryCalendar(
             // 大屏限宽：平板 862dp 宽，整页摊开就是"手机版放大"，格子和行距全失真
             Column(
                 Modifier
-                    .widthIn(max = DiaryContentMaxWidth)
+                    .widthIn(max = CalendarGridMaxWidth)
                     .fillMaxWidth(),
             ) {
+            // 大标题（从顶栏搬来）：和下面的月份行/月历/月报同宽同左缘
+            Text(
+                "日记",
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Medium,
+                color = Ink,
+                modifier = Modifier.padding(start = 20.dp, top = 18.dp),
+            )
+            Text(
+                if (ui.written.isEmpty()) "还没写过" else "共 ${ui.written.size} 天",
+                fontSize = 12.sp,
+                color = Muted,
+                modifier = Modifier.padding(start = 20.dp, top = 2.dp, bottom = 6.dp),
+            )
             MonthSwitcher(
                 month = month,
                 canGoNext = month.isBefore(YearMonth.now()),
+                monthDays = ui.written.size,
                 onPrev = viewModel::previousMonth,
                 onNext = viewModel::nextMonth,
             )
             YearStrip(month = month)
-            WeekdayHeader()
-            MonthGrid(
-                ui = ui,
-                today = today,
-                onPick = { date -> viewModel.open(date, today) },
-            )
+            // 月历上纸：整页原来只有一个底色，月历/星期行/月报糊在一起没有层次。
+            // 和编辑页同一张纸的语言（Paper + 16 圆角 + 发丝描边）
+            Column(
+                Modifier
+                    .widthIn(max = CalendarGridMaxWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.paper)
+                    .border(1.dp, Divider, RoundedCornerShape(16.dp))
+                    .padding(top = 6.dp, bottom = 10.dp),
+            ) {
+                WeekdayHeader()
+                MonthGrid(
+                    ui = ui,
+                    today = today,
+                    onPick = { date -> viewModel.open(date, today) },
+                )
+            }
             MonthReport(ui = ui, today = today)
             Spacer(Modifier.height(16.dp))
             }
@@ -269,12 +294,17 @@ private fun DiaryCalendar(
 private fun MonthSwitcher(
     month: YearMonth,
     canGoNext: Boolean,
+    monthDays: Int,
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
+    // 左边距 20dp：和「日记」大标题对齐。之前只有 end 内边距，
+    // 月份贴着屏幕左缘（用户 2026-12-07 截图指出）
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(end = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 14.dp, top = 2.dp),
     ) {
         Text(
             "${month.year} 年 ${month.monthValue} 月",
@@ -293,6 +323,10 @@ private fun MonthSwitcher(
                 fontSize = 20.sp,
                 color = if (canGoNext) InkSoft else Ghost,
             )
+        }
+        Spacer(Modifier.weight(1f))
+        if (monthDays > 0) {
+            Text("本月 $monthDays 天", fontSize = 11.sp, color = Ghost)
         }
     }
 }
@@ -603,6 +637,31 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
 private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
     val colors = LocalAstelleColors.current
     val items by viewModel.recent.collectAsState()
+    // 长按卡片 → 待确认删除的那一天（null = 没弹）
+    var pendingDelete by remember { mutableStateOf<DiarySummary?>(null) }
+
+    // 删除确认（日记不进回收站，文案必须讲清楚）
+    pendingDelete?.let { target ->
+        GlassAlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("删掉这一页？") },
+            text = {
+                Text(
+                    "${target.date.monthValue} 月 ${target.date.dayOfMonth} 日的日记会直接删除，" +
+                        "不进回收站，删了就找不回来。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteDay(target.date)
+                    pendingDelete = null
+                }) { Text("删除", color = Accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+            },
+        )
+    }
 
     Column(
         Modifier
@@ -620,9 +679,13 @@ private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
         }
 
         if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("从日历点一天，开始写第一页", fontSize = 13.sp, color = Ghost)
-            }
+            // 空态（2026-12-07 重做）：原来只有一行 13sp 灰字，四周全空，
+            // 不像"还没有内容"，像"页面没加载完"。改成一张居中的引导卡
+            DiaryListEmpty(
+                today = today,
+                onWriteToday = { viewModel.open(today, today) },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             LazyVerticalStaggeredGrid(
                 // 自适应列数：手机 2 列，平板自动变 3~4 列（Fixed(2) 在 862dp 上会变成两条大宽卡）
@@ -633,15 +696,85 @@ private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
                 verticalItemSpacing = 10.dp,
             ) {
                 items(items, key = { it.id }) { item ->
-                    DiaryListCard(item = item, onClick = { viewModel.open(item.date, today) })
+                    DiaryListCard(
+                        item = item,
+                        onClick = { viewModel.open(item.date, today) },
+                        onLongClick = { pendingDelete = item },
+                    )
                 }
             }
         }
     }
 }
 
+/**
+ * 列表空态（2026-12-07 重做）。
+ *
+ * 原来只是一行 13sp 灰字居中，四周全空 —— 看起来像"没加载完"而不是"还没写"。
+ * 这里给一块纸卡：点阵小图（Canvas 直接画，不引图片资源）+ 主文案 + 副文案 + 写今天。
+ */
 @Composable
-private fun DiaryListCard(item: DiarySummary, onClick: () -> Unit) {
+private fun DiaryListEmpty(
+    today: LocalDate,
+    onWriteToday: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalAstelleColors.current
+    Box(modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.paper)
+                .border(1.dp, Divider, RoundedCornerShape(16.dp))
+                .padding(horizontal = 22.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // 三行点阵：像日历格子的剪影，一眼知道"这里该是日记"
+            Canvas(Modifier.size(width = 88.dp, height = 56.dp)) {
+                val cols = 7
+                val rows = 3
+                val gapX = size.width / cols
+                val gapY = size.height / rows
+                val r = minOf(gapX, gapY) * 0.22f
+                for (row in 0 until rows) {
+                    for (col in 0 until cols) {
+                        val filled = (row * cols + col) % 5 == 0
+                        drawCircle(
+                            color = if (filled) Accent.copy(alpha = 0.55f) else Divider,
+                            radius = r,
+                            center = Offset(gapX * (col + 0.5f), gapY * (row + 0.5f)),
+                        )
+                    }
+                }
+            }
+            Text(
+                "还没有一页日记",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = Ink,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                "写下的第一句，会从今天开始",
+                fontSize = 12.sp,
+                color = Muted,
+                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+            )
+            Box(Modifier.widthIn(max = 200.dp)) {
+                TodayCta(hasToday = false, onClick = onWriteToday)
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun DiaryListCard(
+    item: DiarySummary,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val colors = LocalAstelleColors.current
     val interaction = remember { MutableInteractionSource() }
     Column(
@@ -649,7 +782,14 @@ private fun DiaryListCard(item: DiarySummary, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(colors.paper)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            // 长按 = 删除入口（2026-12-07）：只在长按时给触觉反馈，
+            // 单击仍是打开；不要做"长按弹出大菜单"，一步到确认最省事
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
