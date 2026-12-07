@@ -625,7 +625,8 @@ private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
             }
         } else {
             LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(2),
+                // 自适应列数：手机 2 列，平板自动变 3~4 列（Fixed(2) 在 862dp 上会变成两条大宽卡）
+                columns = StaggeredGridCells.Adaptive(minSize = 168.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

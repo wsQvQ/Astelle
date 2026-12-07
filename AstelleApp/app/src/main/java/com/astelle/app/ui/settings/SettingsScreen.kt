@@ -79,6 +79,9 @@ import com.astelle.app.BuildConfig
 import com.astelle.app.data.settings.ColorMode
 import com.astelle.app.data.settings.ImageQuality
 import com.astelle.app.data.settings.SettingsStore
+import com.astelle.app.data.settings.ThemeModeHolder
+import com.astelle.app.ui.theme.PRESET_BRAND
+import com.astelle.app.ui.theme.presetById
 import com.astelle.app.ui.components.AstelleSwitch
 import com.astelle.app.ui.components.GlassMenu
 import com.astelle.app.ui.components.MenuRow
@@ -108,7 +111,8 @@ fun SettingsScreen(
 ) {
     // 设置页内的二级屏：回收站（2026-12-05）。不占新的导航目的地，
     // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
-    var showTrash by rememberSaveable { mutableStateOf(false) }
+    // 设置页内的二级屏：回收站 / 主题（不占新的导航目的地，返回回「设置」）
+    var pane by rememberSaveable { mutableStateOf(SETTINGS_ROOT) }
 
 
     // 二级屏转场：**新页不透明滑入、旧页原地不动不淡出**。
@@ -121,7 +125,7 @@ fun SettingsScreen(
     // SaveableStateHolder 仍然必须有：不然从回收站回来时设置页滚动位置会归零。
     val stateHolder = rememberSaveableStateHolder()
     AnimatedContent(
-        targetState = showTrash,
+        targetState = pane,
         // ⚠️ 这层不透明底色是必须的（2026-12-05 抓帧揪出）：
         // 新页只滑 1/4 宽，旧页在退出时并不会一直陪着（`ExitTransition.None` 下它早早退场），
         // 于是返回时屏幕右边那一条会露出**下面的编辑器**（压暗成灰色）——
@@ -129,7 +133,7 @@ fun SettingsScreen(
         modifier = Modifier.fillMaxSize().background(PaperWarm),
         transitionSpec = {
             val slide = tween<IntOffset>(280, easing = BrandCurve)
-            if (targetState) {
+            if (targetState != SETTINGS_ROOT) {
                 // 进：新页从右侧滑入盖住设置页
                 slideInHorizontally(slide) { it / 4 } togetherWith ExitTransition.None
             } else {
@@ -138,15 +142,16 @@ fun SettingsScreen(
             }
         },
         label = "settingsTrash",
-    ) { inTrash ->
-        stateHolder.SaveableStateProvider(if (inTrash) "trash" else "root") {
-            if (inTrash) {
-                TrashPage(onBack = { showTrash = false })
-            } else {
-                SettingsRoot(
+    ) { currentPane ->
+        stateHolder.SaveableStateProvider(currentPane) {
+            when (currentPane) {
+                SETTINGS_TRASH -> TrashPage(onBack = { pane = SETTINGS_ROOT })
+                SETTINGS_THEME -> ThemeScreen(onBack = { pane = SETTINGS_ROOT })
+                else -> SettingsRoot(
                     onBack = onBack,
                     onOpenDrawer = onOpenDrawer,
-                    onOpenTrash = { showTrash = true },
+                    onOpenTrash = { pane = SETTINGS_TRASH },
+                    onOpenTheme = { pane = SETTINGS_THEME },
                 )
             }
         }
@@ -163,6 +168,7 @@ private fun SettingsRoot(
     onBack: () -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenTheme: () -> Unit,
 ) {
     // 和回收站二级屏共用同一个 ViewModel 实例，这里只要篇数当副标
     val trashViewModel: TrashViewModel = hiltViewModel()
@@ -173,6 +179,8 @@ private fun SettingsRoot(
     val store = remember { SettingsStore(context) }
     // 本地镜像一份：选完立刻反映在副标上（持久化走 store）
     var mode by remember { mutableStateOf(store.colorMode) }
+    // 主题副标跟着全局走（主题页改完回来，这里立刻是新名字）
+    val presetId by ThemeModeHolder.themePreset
     var dynamic by remember { mutableStateOf(store.dynamicColor) }
     var compactDefault by remember { mutableStateOf(store.compactCardsDefault) }
     var imageQuality by remember { mutableStateOf(store.imageQuality) }
@@ -277,6 +285,20 @@ private fun SettingsRoot(
         ) {
             // ── 通用设置 ──
             SettingSection("通用设置") {
+                SettingRow(
+                    icon = Icons.Outlined.Palette,
+                    title = "主题",
+                    subtitle = presetLabel(presetId),
+                    onClick = onOpenTheme,
+                    trailing = {
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = Muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
                 SettingRow(
                     icon = Icons.Outlined.DarkMode,
                     title = "颜色模式",
@@ -596,3 +618,12 @@ private fun Modifier.pressTactile(interaction: MutableInteractionSource): Modifi
         scaleY = scale
     }
 }
+
+/* ---------------- 二级屏标识 ---------------- */
+
+private const val SETTINGS_ROOT = "root"
+private const val SETTINGS_TRASH = "trash"
+private const val SETTINGS_THEME = "theme"
+
+private fun presetLabel(id: String): String =
+    if (id == PRESET_BRAND) "品牌纸感" else presetById(id)?.name ?: "品牌纸感"

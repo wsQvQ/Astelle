@@ -38,6 +38,13 @@ class SettingsStore(context: Context) {
         }
 
     /** 动态取色（莫奈）开关。默认关 = 品牌色；API 31+ 才真的生效 */
+    var themePreset: String
+        get() = prefs.getString(KEY_THEME_PRESET, "brand").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_THEME_PRESET, value).apply()
+            ThemeModeHolder.themePreset.value = value
+        }
+
     var dynamicColor: Boolean
         get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
         set(value) {
@@ -75,6 +82,7 @@ class SettingsStore(context: Context) {
         const val KEY_COLOR_MODE = "colorMode"
         const val KEY_BACK_GESTURE = "backGestureEnabled"
         const val KEY_DYNAMIC_COLOR = "dynamicColor"
+        const val KEY_THEME_PRESET = "themePreset"
         const val KEY_COMPACT_DEFAULT = "compactCardsDefault"
         const val KEY_IMAGE_QUALITY = "imageQuality"
         const val KEY_GLASS_MENUS = "glassMenus"
@@ -94,4 +102,7 @@ object ThemeModeHolder {
 
     /** 动态取色开关（同上，实时生效） */
     val dynamicColor: MutableState<Boolean> = mutableStateOf(false)
+
+    /** 预设主题 id（同上，实时生效）。`brand` = 品牌原色 */
+    val themePreset: MutableState<String> = mutableStateOf("brand")
 }

@@ -55,3 +55,19 @@ blur 与 bleed 两个坑没解决就归档了（见 00 手册"在逃"第 8 条�
 
 **一句话**：视觉能复刻到 8 成，工程要在 Android 上重新发明一遍"单趟绘制 + 静止不渲染"，
 而这两点恰好也是我们过去翻车的地方 —— 值得做，但要按实验做，不要按产品做。
+
+---
+
+## 5. 配色参考（用户 2026-12-07 问：谷歌开源的、可视化网站）
+
+| 来源 | 是什么 | 怎么用 |
+|---|---|---|
+| **Material Color Utilities**（`material-foundation/material-color-utilities`，Apache-2.0，有 Kotlin 版） | 谷歌把这套算法开源了：HCT 色彩空间 + 从**一个种子色**生成整张 tonal palette | 我们的 `ThemePresets` 现在是手写三个种子色再 lerp 推导；接上它就能做到「用户挑一个色 → 自动出一整套且保证对比度」 |
+| **Material Theme Builder**（`material-foundation.github.io/material-theme-builder`） | 官方可视化，上传一张图或选一个色，实时看整站配色，可导出 JSON/CSS | 设计阶段用来挑种子色最快 |
+| **Radix Colors** | 12 级明暗梯度、已按对比度调好 | 想手动微调时看梯度 |
+| **Coolors / Happy Hues** | 快速生成与预览配色调和 | 找感觉，别直接抄 |
+| **中国传统色**（`zhongguose.com`） | 中国色名 + 色值 | 和「纸感」气质最搭，我们的预设名就是这么起的 |
+
+**建议**：预设先用现在这版（6 个 + 品牌），等做「自定义」时直接引 `material-color-utilities` 的 Kotlin 版：
+`Hct.fromInt(seed)` → `Scheme` 生成 primary/surface，再把我们的 paper/ink 映射上去。
+比自己做取色器省一半工作量，而且对比度是谷歌保证的。

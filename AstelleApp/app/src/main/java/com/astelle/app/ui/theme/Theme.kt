@@ -167,6 +167,8 @@ private val DarkColorScheme = darkColorScheme(
 fun AstelleTheme(
     darkTheme: Boolean = false,
     dynamicColor: Boolean = false,
+    /** 预设主题 id；`brand` = 品牌原色。动态取色开着时它不生效（莫奈优先） */
+    presetId: String = "brand",
     content: @Composable () -> Unit,
 ) {
     // 色板桥（10-10）：静态 token 是计算属性，跟着这个开关走 ——
@@ -177,7 +179,10 @@ fun AstelleTheme(
     // 只换「Accent 家族 + 面 + 墨梯度」，浅底类从 primary/surface 现算保持同一关系
     val context = LocalContext.current
     setDynamicPalette(
-        if (dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
+        if (!dynamicColor && presetId != "brand") {
+            // 预设主题：三个种子色推导出整张色板（见 ThemePresets）
+            presetById(presetId)?.colors(darkTheme)
+        } else if (dynamicColor && android.os.Build.VERSION.SDK_INT >= 31) {
             val m3 = if (darkTheme) {
                 dynamicDarkColorScheme(context)
             } else {
