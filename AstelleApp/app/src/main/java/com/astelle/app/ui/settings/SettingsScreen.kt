@@ -112,7 +112,11 @@ fun SettingsScreen(
     // 设置页内的二级屏：回收站（2026-12-05）。不占新的导航目的地，
     // 返回回「设置」而不是回首页 —— 用户的心理位置还在设置里。
     // 设置页内的二级屏：回收站 / 主题（不占新的导航目的地，返回回「设置」）
-    var pane by rememberSaveable { mutableStateOf(SETTINGS_ROOT) }
+    // 用 remember（不是 rememberSaveable）：二级屏状态必须和叠加层同生共死。
+    // 之前用 saveable，退出设置时叠加层关了但 pane 的值被存住 ——
+    // 于是"返回回到抽屉""下次点设置直接进主题"两个 bug 一起出现（用户 2026-12-07）。
+    // 滚动位置的保留由 SaveableStateHolder 负责，不依赖这里。
+    var pane by remember { mutableStateOf(SETTINGS_ROOT) }
 
 
     // 二级屏转场：**新页不透明滑入、旧页原地不动不淡出**。
@@ -123,6 +127,9 @@ fun SettingsScreen(
     // 旧页全程不透明地待着，新页整块盖上去 —— 任何一帧都只有一层文字，
     // 也永远不会露出底色。位移只走 1/4 宽，够轻。
     // SaveableStateHolder 仍然必须有：不然从回收站回来时设置页滚动位置会归零。
+    // 二级屏时，系统返回/手势返回先退一层，而不是直接把整个设置关闭
+    BackHandler(enabled = pane != SETTINGS_ROOT) { pane = SETTINGS_ROOT }
+
     val stateHolder = rememberSaveableStateHolder()
     AnimatedContent(
         targetState = pane,
@@ -285,6 +292,19 @@ private fun SettingsRoot(
         ) {
             // ── 通用设置 ──
             SettingSection("通用设置") {
+                // 顺序（2026-12-07 用户定）：主题在上（新入口、更常点），颜色模式在下
+                SettingRow(
+                    icon = Icons.Outlined.DarkMode,
+                    title = "颜色模式",
+                    subtitle = mode.label(),
+                    onClick = { modeOpen = true },
+                    trailing = {
+                        ModeDropdown(mode, modeOpen, { modeOpen = it }) {
+                            store.colorMode = it
+                            mode = it
+                        }
+                    },
+                )
                 SettingRow(
                     icon = Icons.Outlined.Palette,
                     title = "主题",
@@ -297,18 +317,6 @@ private fun SettingsRoot(
                             tint = Muted,
                             modifier = Modifier.size(18.dp),
                         )
-                    },
-                )
-                SettingRow(
-                    icon = Icons.Outlined.DarkMode,
-                    title = "颜色模式",
-                    subtitle = mode.label(),
-                    onClick = { modeOpen = true },
-                    trailing = {
-                        ModeDropdown(mode, modeOpen, { modeOpen = it }) {
-                            store.colorMode = it
-                            mode = it
-                        }
                     },
                 )
                 val sdkOk = android.os.Build.VERSION.SDK_INT >= 31

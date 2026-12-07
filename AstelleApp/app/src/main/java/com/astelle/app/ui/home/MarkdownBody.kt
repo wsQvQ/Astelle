@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
 import com.astelle.app.data.image.ImageLinks
+import com.astelle.app.data.markdown.MarkdownAutoLink
 import com.astelle.app.data.markdown.MarkdownCompat
 import com.astelle.app.ui.theme.Accent
 import com.astelle.app.ui.theme.Ink
@@ -68,7 +69,11 @@ internal fun MarkdownBody(
     MarkdownText(
         // 先过兼容性修补（表格前补空行之类）+ 图片路径解析，只影响显示、不动原文
         markdown = MarkdownCompat.render(
-            ImageLinks.resolveForDisplay(markdown, context.filesDir.absolutePath),
+            // 裸网址 → [显示文本](网址)：Markwon 不认裸链接，且长网址会撑爆整行。
+            // 只在渲染前这一步做，写进库的正文不受影响（2026-12-07）
+            MarkdownAutoLink.apply(
+                ImageLinks.resolveForDisplay(markdown, context.filesDir.absolutePath),
+            ),
         ),
         modifier = modifier.fillMaxWidth(),
         linkColor = Accent,
