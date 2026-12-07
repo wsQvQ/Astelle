@@ -25,8 +25,8 @@ android {
         targetSdk = 36
         // versionCode 由版本号推导：1.20.1 → 1*10000 + 20*100 + 1 = 12001。
         // Android 要求它单调递增且是整数，手工填容易和 versionName 对不上
-        versionCode = 12100
-        versionName = "1.21.0"
+        versionCode = 12101
+        versionName = "1.21.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
