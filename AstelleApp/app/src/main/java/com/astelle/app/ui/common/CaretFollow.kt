@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
@@ -49,9 +50,18 @@ class CaretBringIntoView internal constructor() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun rememberCaretBringIntoView(selection: TextRange): CaretBringIntoView {
+fun rememberCaretBringIntoView(
+    selection: TextRange,
+    /**
+     * 视口底部被**浮层**占掉的高度（首页那条浮动工具栏约 66dp）。
+     * 不加这个值，光标会被滚到"视口底边"——正好藏在工具栏底下：
+     * 用户 2026-12-07 实测「输入法不挡了，工具栏挡着了」。
+     */
+    bottomReserve: androidx.compose.ui.unit.Dp = 0.dp,
+): CaretBringIntoView {
     val holder = remember { CaretBringIntoView() }
     val imeVisible = WindowInsets.isImeVisible
+    val reservePx = with(androidx.compose.ui.platform.LocalDensity.current) { bottomReserve.toPx() }
 
     // 两个触发条件缺一不可：
     //  ① imeVisible —— 治疗「先点低位、再弹键盘」
@@ -68,7 +78,7 @@ fun rememberCaretBringIntoView(selection: TextRange): CaretBringIntoView {
                 left = 0f,
                 top = (caret.top - lineHeight).coerceAtLeast(0f),
                 right = 0f,
-                bottom = caret.bottom + lineHeight,
+                bottom = caret.bottom + lineHeight + reservePx,
             ),
         )
     }

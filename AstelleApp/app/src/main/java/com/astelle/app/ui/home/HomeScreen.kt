@@ -1080,7 +1080,9 @@ private fun BodyEditor(
     modifier: Modifier = Modifier,
 ) {
     // 光标跟随：键盘弹起只缩视口、不产生"光标移动"，必须自己请求滚到光标那一行
-    val caretKeeper = rememberCaretBringIntoView(value.selection)
+    // 66dp = 浮动工具栏的高度：请求进视口时要把它算成"不可用区域"，
+    // 否则光标被滚到视口底边，正好压在工具栏下面
+    val caretKeeper = rememberCaretBringIntoView(value.selection, bottomReserve = 66.dp)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
