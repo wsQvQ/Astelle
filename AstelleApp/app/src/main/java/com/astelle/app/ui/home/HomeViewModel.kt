@@ -99,7 +99,10 @@ class HomeViewModel @Inject constructor(
      * 直接写库而不经过 _uiState，因此不会污染用户正在编辑的那份空白草稿。
      */
     private fun seedSampleNote() {
-        if (!BuildConfig.DEBUG) return
+        // 2026-12-07：**release 也要有这篇**。用户装正式版后发现没有说明书，
+        // 以为是 bug。改成「库里没有这篇才种」，两种构建都种。
+        // 代价：用户手动删掉它，下次启动会再出现一次（没有额外的「已播种」标记位，
+        // 那需要往 SettingsStore 里加字段；等有人真抱怨了再说）
         viewModelScope.launch {
             val existing = noteRepository.getNote(SampleNote.ID)
             val now = System.currentTimeMillis()
@@ -114,6 +117,22 @@ class HomeViewModel @Inject constructor(
                     updatedAt = if (existing?.content == SampleNote.CONTENT) existing.updatedAt else now,
                 )
             )
+        }
+    }
+
+    init {
+        // 「保存中…」悬挂兜底（2026-12-07）：persist 里任何一次未捕获异常、或被
+        // cancel 在「已置 isSaving=true、还没收尾」的窗口里，顶栏就永远停在保存中。
+        // 这里每 2 秒检查一次：保存任务已经结束、但状态还挂着，就把它放下来。
+        // （不去猜是哪条异常——先让它自己恢复，真要根因再抓 logcat。）
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(2_000)
+                val job = saveJob
+                if (_uiState.value.isSaving && (job == null || job.isCompleted)) {
+                    _uiState.update { it.copy(isSaving = false) }
+                }
+            }
         }
     }
 
