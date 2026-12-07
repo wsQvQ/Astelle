@@ -122,6 +122,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.astelle.app.R
 import androidx.activity.result.PickVisualMediaRequest
 import com.astelle.app.data.editor.MarkdownEditing
+import com.astelle.app.ui.common.rememberCaretBringIntoView
 import com.astelle.app.data.image.ImageStore
 import com.astelle.app.data.settings.SettingsStore
 import io.noties.markwon.image.AsyncDrawable
@@ -1078,12 +1079,16 @@ private fun BodyEditor(
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 光标跟随：键盘弹起只缩视口、不产生"光标移动"，必须自己请求滚到光标那一行
+    val caretKeeper = rememberCaretBringIntoView(value.selection)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp),
+            .padding(start = 20.dp, end = 20.dp)
+            .then(caretKeeper.modifier),
+        onTextLayout = caretKeeper::onTextLayout,
         textStyle = LocalTextStyle.current.copy(
             fontSize = 16.sp,
             color = Ink,

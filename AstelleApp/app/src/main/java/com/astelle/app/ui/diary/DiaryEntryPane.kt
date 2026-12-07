@@ -72,6 +72,7 @@ import com.astelle.app.ui.components.GlassMenu
 import com.astelle.app.ui.components.MenuDivider
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.data.editor.EditResult
+import com.astelle.app.ui.common.rememberCaretBringIntoView
 import com.astelle.app.data.editor.MarkdownEditing
 import com.astelle.app.data.image.ImageStore
 import com.astelle.app.data.settings.SettingsStore
@@ -255,6 +256,8 @@ internal fun DiaryEditPane(
     }
 
     /** 一次工具条动作 = 一次文本变更，统一走 onContent（自动保存与撤销都认这条路） */
+    val caretKeeper = rememberCaretBringIntoView(field.selection)
+
     fun applyEdit(r: EditResult?) {
         if (r == null) return
         field = TextFieldValue(r.text, TextRange(r.selectStart, r.selectEnd))
@@ -315,11 +318,13 @@ internal fun DiaryEditPane(
                     .background(colors.paper)
                     .border(1.dp, Divider, PaperShape),
             ) {
-                // 标题单独一行（不滚；单行输入本来也不会长）
+                // 标题 + 正文放进**同一个可滚动区**：followCaret 需要可滚动的祖先
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
                 ) {
                     BasicTextField(
                         value = draft.title,
@@ -340,35 +345,33 @@ internal fun DiaryEditPane(
                         },
                     )
                     Spacer(Modifier.height(10.dp))
-                }
 
-                // 正文：**高度有界 + 自己滚**（这是修「光标跑到视口外没人管」的关键）。
-                // 以前外层套 verticalScroll、正文框 heightIn(min=220) 没有高度上限 ——
-                // 它不会内部滚动，写到最后一行时光标沉到键盘下面，只能手动滑。
-                // 现在正文框 fillMaxSize 拿到确定高度，CoreTextField 自己保证光标可见。
-                BasicTextField(
-                    value = field,
-                    onValueChange = {
-                        field = it
-                        onContent(it.text)
-                    },
-                    textStyle = TextStyle(
-                        fontSize = 15.sp,
-                        lineHeight = 26.sp,
-                        color = Ink,
-                    ),
-                    cursorBrush = SolidColor(Accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
-                    decorationBox = { inner ->
-                        if (field.text.isEmpty()) {
-                            Text("今天怎么样？", fontSize = 15.sp, lineHeight = 26.sp, color = Ghost)
-                        }
-                        inner()
-                    },
-                )
+                    BasicTextField(
+                        value = field,
+                        onValueChange = {
+                            field = it
+                            onContent(it.text)
+                        },
+                        // 光标跟随：键盘弹起只缩视口、不产生"光标移动" —— 必须自己请求滚到光标那一行
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 220.dp)
+                            .then(caretKeeper.modifier),
+                        onTextLayout = caretKeeper::onTextLayout,
+                        textStyle = TextStyle(
+                            fontSize = 15.sp,
+                            lineHeight = 26.sp,
+                            color = Ink,
+                        ),
+                        cursorBrush = SolidColor(Accent),
+                        decorationBox = { inner ->
+                            if (field.text.isEmpty()) {
+                                Text("今天怎么样？", fontSize = 15.sp, lineHeight = 26.sp, color = Ghost)
+                            }
+                            inner()
+                        },
+                    )
+                }
 
                 EditToolbarInsidePaper(
                     charCount = field.text.length,
