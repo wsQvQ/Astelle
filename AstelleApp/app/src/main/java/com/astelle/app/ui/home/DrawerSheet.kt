@@ -1289,9 +1289,11 @@ private fun DockCircle(
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(40.dp)
+            // 44dp = 胶囊的 38 + 上下各 3dp 内边距，两边一样高才对得上
+            .size(44.dp)
             .clip(CircleShape)
-            .background(if (pressed) AccentMist else Color.Transparent)
+            // 底色跟胶囊一致（Paper 45%）：之前这里是透明，和左边那条比就是"两种材质"
+            .background(if (pressed) AccentMist else Paper.copy(alpha = 0.45f))
             .border(1.dp, Divider.copy(alpha = 0.7f), CircleShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1300,7 +1302,7 @@ private fun DockCircle(
             icon,
             contentDescription = contentDescription,
             tint = if (pressed) Accent else Muted,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
