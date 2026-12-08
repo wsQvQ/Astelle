@@ -84,7 +84,6 @@ import com.astelle.app.ui.theme.PRESET_BRAND
 import com.astelle.app.ui.theme.presetById
 import com.astelle.app.ui.components.AstelleSwitch
 import com.astelle.app.ui.components.GlassMenu
-import com.astelle.app.ui.components.LiquidSelect
 import com.astelle.app.ui.components.LiquidSelectRow
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.theme.CenteredLineHeight
