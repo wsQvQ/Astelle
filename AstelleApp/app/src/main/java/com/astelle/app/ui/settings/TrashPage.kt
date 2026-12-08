@@ -356,13 +356,6 @@ private fun EmptyTrash(modifier: Modifier = Modifier) {
             color = colors.inkSoft,
             modifier = Modifier.padding(top = 12.dp),
         )
-        Text(
-            "最近删除内容最多保留 ${TrashLogic.RETENTION_DAYS} 天。",
-            fontSize = 12.sp,
-            color = colors.muted,
-            modifier = Modifier.padding(top = 6.dp),
-            style = TextStyle(lineHeightStyle = CenteredLineHeight),
-        )
     }
 }
 
