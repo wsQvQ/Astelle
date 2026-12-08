@@ -185,10 +185,18 @@ class HomeViewModel @Inject constructor(
 
     fun onEvent(event: HomeUiEvent) {
         when (event) {
+            // ⚠️ 只在**文本真的变了**时才算"改过"。
+            // BasicTextField 的 onValueChange 在**光标移动**时也会触发（选区变了），
+            // 之前无脑置 isDirty/isSaving —— 于是"点一下正文"就进 saving，
+            // 而内容没变、persist 走空转，最后停在"未保存"再也不动（用户 2026-12-08 复现）
             is HomeUiEvent.TitleChanged ->
-                _uiState.update { it.copy(title = event.title, isDirty = true, isSaving = true) }
+                if (event.title != _uiState.value.title) {
+                    _uiState.update { it.copy(title = event.title, isDirty = true, isSaving = true) }
+                }
             is HomeUiEvent.ContentChanged ->
-                _uiState.update { it.copy(content = event.content, isDirty = true, isSaving = true) }
+                if (event.content != _uiState.value.content) {
+                    _uiState.update { it.copy(content = event.content, isDirty = true, isSaving = true) }
+                }
             is HomeUiEvent.SearchChanged ->
                 _uiState.update { it.copy(searchQuery = event.query) }
             is HomeUiEvent.SetFilter ->

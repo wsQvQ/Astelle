@@ -1254,7 +1254,13 @@ private fun DockBtn(
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .background(if (pressed) AccentMist else Paper.copy(alpha = 0.55f))
+            // 仿上方「全部 / 文件夹」那一排的样式：透明底 + 发丝灰描边（2026-12-08）
+            .background(if (pressed) AccentMist else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = if (pressed) Accent else Divider,
+                shape = CircleShape,
+            )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

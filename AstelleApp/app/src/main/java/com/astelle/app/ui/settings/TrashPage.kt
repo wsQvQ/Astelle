@@ -357,7 +357,7 @@ private fun EmptyTrash(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 12.dp),
         )
         Text(
-            "删除的笔记会在这里放 ${TrashLogic.RETENTION_DAYS} 天，到期才真删。",
+            "最近删除内容最多保留 ${TrashLogic.RETENTION_DAYS} 天。",
             fontSize = 12.sp,
             color = colors.muted,
             modifier = Modifier.padding(top = 6.dp),

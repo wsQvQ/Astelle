@@ -345,7 +345,7 @@ private fun SettingsRoot(
                 )
                 SettingRow(
                     icon = Icons.Outlined.Opacity,
-                    title = "玻璃质感",
+                    title = "玻璃动效",
                     subtitle = "菜单/浮层/悬浮工具栏的玻璃材质",
                     onClick = { glassToast() },
                     trailing = {
@@ -634,4 +634,4 @@ private const val SETTINGS_TRASH = "trash"
 private const val SETTINGS_THEME = "theme"
 
 private fun presetLabel(id: String): String =
-    if (id == PRESET_BRAND) "品牌纸感" else presetById(id)?.name ?: "品牌纸感"
+    if (id == PRESET_BRAND) "默认纸感" else presetById(id)?.name ?: "默认纸感"

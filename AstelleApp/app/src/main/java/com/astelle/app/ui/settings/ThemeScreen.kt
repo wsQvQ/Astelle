@@ -123,7 +123,7 @@ private fun SectionLabel(text: String) {
 private fun ThemeGrid(currentId: String, onPick: (String) -> Unit) {
     // 品牌色那一格没有 ThemePreset，单独塞进来
     val items = buildList {
-        add(PRESET_BRAND to "品牌纸感")
+        add(PRESET_BRAND to "默认纸感")
         ThemePresets.forEach { add(it.id to it.name) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

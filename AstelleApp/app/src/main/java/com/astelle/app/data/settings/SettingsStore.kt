@@ -19,8 +19,8 @@ class SettingsStore(context: Context) {
 
     var colorMode: ColorMode
         get() = runCatching {
-            ColorMode.valueOf(prefs.getString(KEY_COLOR_MODE, ColorMode.SYSTEM.name).orEmpty())
-        }.getOrDefault(ColorMode.SYSTEM)
+            ColorMode.valueOf(prefs.getString(KEY_COLOR_MODE, ColorMode.LIGHT.name).orEmpty())
+        }.getOrDefault(ColorMode.LIGHT)
         set(value) {
             prefs.edit().putString(KEY_COLOR_MODE, value.name).apply()
             ThemeModeHolder.mode.value = value
@@ -98,7 +98,7 @@ enum class ImageQuality(val maxDim: Int, val quality: Int) {
 
 /** 全局可观察：MainActivity 启动时播种，设置页改它即实时生效 */
 object ThemeModeHolder {
-    val mode: MutableState<ColorMode> = mutableStateOf(ColorMode.SYSTEM)
+    val mode: MutableState<ColorMode> = mutableStateOf(ColorMode.LIGHT)
 
     /** 动态取色开关（同上，实时生效） */
     val dynamicColor: MutableState<Boolean> = mutableStateOf(false)
