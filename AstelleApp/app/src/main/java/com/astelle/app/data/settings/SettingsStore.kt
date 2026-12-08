@@ -38,14 +38,6 @@ class SettingsStore(context: Context) {
         }
 
     /** 动态取色（莫奈）开关。默认关 = 品牌色；API 31+ 才真的生效 */
-    /** 玻璃动效：默认关，先最小试点（抽屉），稳了再谈全站 */
-    var glassEffect: Boolean
-        get() = prefs.getBoolean(KEY_GLASS, false)
-        set(value) {
-            prefs.edit().putBoolean(KEY_GLASS, value).apply()
-            ThemeModeHolder.glassEffect.value = value
-        }
-
     var themePreset: String
         get() = prefs.getString(KEY_THEME_PRESET, "brand").orEmpty()
         set(value) {
@@ -91,7 +83,6 @@ class SettingsStore(context: Context) {
         const val KEY_BACK_GESTURE = "backGestureEnabled"
         const val KEY_DYNAMIC_COLOR = "dynamicColor"
         const val KEY_THEME_PRESET = "themePreset"
-        const val KEY_GLASS = "glassEffect"
         const val KEY_COMPACT_DEFAULT = "compactCardsDefault"
         const val KEY_IMAGE_QUALITY = "imageQuality"
         const val KEY_GLASS_MENUS = "glassMenus"
@@ -114,7 +105,4 @@ object ThemeModeHolder {
 
     /** 预设主题 id（同上，实时生效）。`brand` = 品牌原色 */
     val themePreset: MutableState<String> = mutableStateOf("brand")
-
-    /** 玻璃动效开关（同上） */
-    val glassEffect: MutableState<Boolean> = mutableStateOf(false)
 }

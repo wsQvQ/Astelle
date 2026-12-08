@@ -707,9 +707,9 @@ internal fun DrawerSheet(
                         .padding(horizontal = 4.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DockItem(AstelleIcons.Plan, "计划", onClick = { closeCategoryInput(); onNavigate(AstelleDestination.Plans) })
+                    DockItem(AstelleIcons.Plan, "计划") { closeCategoryInput(); onNavigate(AstelleDestination.Plans) }
                     PillSeparator()
-                    DockItem(AstelleIcons.Diary, "日记", onClick = { closeCategoryInput(); onNavigate(AstelleDestination.Diary) })
+                    DockItem(AstelleIcons.Diary, "日记") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
                 }
                 Spacer(Modifier.weight(1f))
                 // 设置单独一个圆：它是"工具"，不该和上面两个目的地挤在一条里
@@ -1253,12 +1253,10 @@ private fun NoteItem(
  * 抽屉底部入口：圆底 + 纯图标，无文字（对齐 RikkaHub 坞形态）。
  */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun DockItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -1268,18 +1266,7 @@ private fun DockItem(
             .clip(RoundedCornerShape(999.dp))
             // 静止时完全无底无框，只在按下时浮出一块暖色 —— 比"三个描边圆"安静得多
             .background(if (pressed) AccentMist else Color.Transparent)
-            .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                } else {
-                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                },
-            ),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

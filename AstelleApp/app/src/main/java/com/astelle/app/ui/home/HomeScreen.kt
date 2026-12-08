@@ -165,9 +165,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import com.astelle.app.data.settings.ThemeModeHolder
 /**
  * 导入 .md 时交给系统文件选择器的类型过滤。
  * 各家文件管理器对 .md 上报的 MIME 差异很大，这里把常见几种都列上；

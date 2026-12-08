@@ -84,7 +84,6 @@ import com.astelle.app.ui.theme.PRESET_BRAND
 import com.astelle.app.ui.theme.presetById
 import com.astelle.app.ui.components.AstelleSwitch
 import com.astelle.app.ui.components.GlassMenu
-import com.astelle.app.ui.components.LiquidSelectRow
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.BrandCurve
@@ -189,7 +188,6 @@ private fun SettingsRoot(
     var mode by remember { mutableStateOf(store.colorMode) }
     // 主题副标跟着全局走（主题页改完回来，这里立刻是新名字）
     val presetId by ThemeModeHolder.themePreset
-    var glass by remember { mutableStateOf(store.glassEffect) }
     var dynamic by remember { mutableStateOf(store.dynamicColor) }
     var compactDefault by remember { mutableStateOf(store.compactCardsDefault) }
     var imageQuality by remember { mutableStateOf(store.imageQuality) }
@@ -348,16 +346,10 @@ private fun SettingsRoot(
                 SettingRow(
                     icon = Icons.Outlined.Opacity,
                     title = "玻璃动效",
-                    subtitle = "抽屉打开时，背后内容虚化（先试点这一处）",
-                    onClick = {
-                        store.glassEffect = !store.glassEffect
-                        glass = !glass
-                    },
+                    subtitle = "菜单/浮层/悬浮工具栏的玻璃材质",
+                    onClick = { glassToast() },
                     trailing = {
-                        SettingsSwitch(on = glass) {
-                            store.glassEffect = !store.glassEffect
-                            glass = !glass
-                        }
+                        SettingsSwitch(on = false) { glassToast() }
                     },
                 )
                 SettingRow(
