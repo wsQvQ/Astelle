@@ -696,14 +696,24 @@ internal fun DrawerSheet(
                     .navigationBarsPadding(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DockBtn(AstelleIcons.Plan, "计划") { closeCategoryInput(); onNavigate(AstelleDestination.Plans) }
-                Spacer(Modifier.width(14.dp))
-                DockBtn(AstelleIcons.Diary, "日记") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
-                Spacer(Modifier.width(14.dp))
-                // AI 按钮暂时隐藏（2026-12-08：先专注修 bug 与打磨 UI，不放大功能）
-                // DockBtn(Icons.Outlined.AutoAwesome, "AI") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
+                // 一条胶囊装下三个入口（2026-12-08）：
+                // 三个独立圆会和上方分类 chip 抢注意力；合并成一条后视觉重量降一级，
+                // 语义也更清楚 —— 这是"工具区"，不是"另一个分类列表"
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Paper.copy(alpha = 0.45f))
+                        .border(1.dp, Divider.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DockItem(AstelleIcons.Plan, "计划") { closeCategoryInput(); onNavigate(AstelleDestination.Plans) }
+                    PillSeparator()
+                    DockItem(AstelleIcons.Diary, "日记") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
+                    PillSeparator()
+                    DockItem(Icons.Outlined.Tune, "设置") { closeCategoryInput(); onNavigate(AstelleDestination.Settings) }
+                }
                 Spacer(Modifier.weight(1f))
-                DockBtn(Icons.Outlined.Tune, "设置") { closeCategoryInput(); onNavigate(AstelleDestination.Settings) }
             }
         }
 }
@@ -1243,7 +1253,7 @@ private fun NoteItem(
  * 抽屉底部入口：圆底 + 纯图标，无文字（对齐 RikkaHub 坞形态）。
  */
 @Composable
-private fun DockBtn(
+private fun DockItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
@@ -1252,25 +1262,32 @@ private fun DockBtn(
     val pressed by interaction.collectIsPressedAsState()
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            // 仿上方「全部 / 文件夹」那一排的样式：透明底 + 发丝灰描边（2026-12-08）
+            .size(width = 56.dp, height = 38.dp)
+            .clip(RoundedCornerShape(999.dp))
+            // 静止时完全无底无框，只在按下时浮出一块暖色 —— 比"三个描边圆"安静得多
             .background(if (pressed) AccentMist else Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = if (pressed) Accent else Divider,
-                shape = CircleShape,
-            )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = contentDescription,
-            tint = Muted,
-            modifier = Modifier.size(22.dp),
+            tint = if (pressed) Accent else Muted,
+            modifier = Modifier.size(20.dp),
         )
     }
+}
+
+/** 胶囊内部的竖向发丝线：三段之间的分隔，比留白更"整" */
+@Composable
+private fun PillSeparator() {
+    Box(
+        Modifier
+            .padding(vertical = 9.dp)
+            .width(1.dp)
+            .height(18.dp)
+            .background(Divider.copy(alpha = 0.55f)),
+    )
 }
 
 /**
