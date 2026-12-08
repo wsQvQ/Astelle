@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -208,7 +210,7 @@ private fun DiaryCalendar(
                     }
                 },
         ) {
-            LargeTopAppBar(
+            TopAppBar(
                 // 大标题已经搬进内容区（和日历同宽同左缘）。顶栏留空，
                 // 否则平板上会出现两个「日记」：一个贴左、一个跟内容居中
                 title = {},
@@ -218,13 +220,12 @@ private fun DiaryCalendar(
                 // 月份导航挪进内容区（见下）：顶栏只留返回与标题。
                 // 大屏上顶栏是全宽的，标题贴左、按钮贴右，中间会空出一大片
                 actions = {},
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                     titleContentColor = Ink,
                     navigationIconContentColor = InkSoft,
                 ),
-                scrollBehavior = scrollBehavior,
             )
         }
 
@@ -246,7 +247,7 @@ private fun DiaryCalendar(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Medium,
                 color = Ink,
-                modifier = Modifier.padding(start = 20.dp, top = 18.dp),
+                modifier = Modifier.padding(start = 20.dp, top = 8.dp),
             )
             Text(
                 if (ui.written.isEmpty()) "还没写过" else "共 ${ui.written.size} 天",
@@ -667,10 +668,12 @@ private fun DiaryList(viewModel: DiaryViewModel, today: LocalDate) {
         Modifier
             .fillMaxSize()
             .background(colors.paperWarm)
+            // 状态栏内边距：列表没有顶栏，不补的话说明文字会顶到状态栏里去（2026-12-08）
+            .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         // 列表没有月历，标题条给一个轻的说明，不然顶上一片空
-        Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)) {
+        Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 10.dp)) {
             Text(
                 if (items.isEmpty()) "还没有记录" else "最近 ${items.size} 篇",
                 fontSize = 13.sp,

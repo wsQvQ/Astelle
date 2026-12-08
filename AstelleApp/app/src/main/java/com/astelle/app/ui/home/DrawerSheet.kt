@@ -700,7 +700,8 @@ internal fun DrawerSheet(
                 Spacer(Modifier.width(14.dp))
                 DockBtn(AstelleIcons.Diary, "日记") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
                 Spacer(Modifier.width(14.dp))
-                DockBtn(Icons.Outlined.AutoAwesome, "AI") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
+                // AI 按钮暂时隐藏（2026-12-08：先专注修 bug 与打磨 UI，不放大功能）
+                // DockBtn(Icons.Outlined.AutoAwesome, "AI") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
                 Spacer(Modifier.weight(1f))
                 DockBtn(Icons.Outlined.Tune, "设置") { closeCategoryInput(); onNavigate(AstelleDestination.Settings) }
             }
