@@ -710,10 +710,10 @@ internal fun DrawerSheet(
                     DockItem(AstelleIcons.Plan, "计划") { closeCategoryInput(); onNavigate(AstelleDestination.Plans) }
                     PillSeparator()
                     DockItem(AstelleIcons.Diary, "日记") { closeCategoryInput(); onNavigate(AstelleDestination.Diary) }
-                    PillSeparator()
-                    DockItem(Icons.Outlined.Tune, "设置") { closeCategoryInput(); onNavigate(AstelleDestination.Settings) }
                 }
                 Spacer(Modifier.weight(1f))
+                // 设置单独一个圆：它是"工具"，不该和上面两个目的地挤在一条里
+                DockCircle(Icons.Outlined.Tune, "设置") { closeCategoryInput(); onNavigate(AstelleDestination.Settings) }
             }
         }
 }
@@ -1274,6 +1274,33 @@ private fun DockItem(
             contentDescription = contentDescription,
             tint = if (pressed) Accent else Muted,
             modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** 单独的圆钮（首页那一套的样式）：发丝描边 + 透明底，按下浮暖色 */
+@Composable
+private fun DockCircle(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (pressed) AccentMist else Color.Transparent)
+            .border(1.dp, Divider.copy(alpha = 0.7f), CircleShape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (pressed) Accent else Muted,
+            modifier = Modifier.size(19.dp),
         )
     }
 }
