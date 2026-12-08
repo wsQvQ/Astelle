@@ -301,17 +301,12 @@ private fun SettingsRoot(
                     subtitle = mode.label(),
                     onClick = { modeOpen = true },
                     trailing = {
-                        // 液态选择器（2026-12-08）：取代原来的普通下拉。
-                        // 「按钮和列表是一块液体」—— 中间拉出脖子、变细、断开
-                        LiquidSelect(
-                            label = mode.label(),
-                            options = ColorMode.entries.map { it.label() },
-                            onPick = { i ->
-                                val picked = ColorMode.entries[i]
-                                store.colorMode = picked
-                                mode = picked
-                            },
-                        )
+                        // 先退回普通下拉（2026-12-08）：LiquidSelect 的 Popup 定位算错，
+                        // 控件会飞出去。那个组件留在 ui/components 里单独迭代，不接线上
+                        ModeDropdown(mode, modeOpen, { modeOpen = it }) {
+                            store.colorMode = it
+                            mode = it
+                        }
                     },
                 )
                 SettingRow(
