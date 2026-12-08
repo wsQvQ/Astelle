@@ -165,6 +165,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import com.astelle.app.data.settings.ThemeModeHolder
 /**
  * 导入 .md 时交给系统文件选择器的类型过滤。
  * 各家文件管理器对 .md 上报的 MIME 差异很大，这里把常见几种都列上；
@@ -335,7 +338,22 @@ fun HomeRoute(
                     drawerSheet()
                 }
             },
-            content = editorContent,
+            // 玻璃试点（2026-12-08）：抽屉打开时把背后正文虚化。
+            // 对应那个站点的第三条 —— 只在"打开"这段动画里算，静止时不重绘。
+            // API < 31 没有 RenderEffect，Modifier.blur 会自动降级成不模糊，能接受
+            content = {
+                Box(
+                    Modifier.then(
+                        if (ThemeModeHolder.glassEffect.value && drawerState.isOpen) {
+                            Modifier.blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
+                    editorContent()
+                }
+            },
         )
     } else {
         // ⚠️ 10-11：抽屉预测返回（跟手收回+假拖遮罩）用户试后**撤回回滚**，
@@ -345,17 +363,34 @@ fun HomeRoute(
             gesturesEnabled = true,
             scrimColor = Ink.copy(alpha = 0.18f),
             drawerContent = {
+                val glassOn = ThemeModeHolder.glassEffect.value
                 ModalDrawerSheet(
                     modifier = Modifier.width(300.dp),
                     drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
-                    drawerContainerColor = DrawerBg,
+                    // 玻璃：抽屉不是实心纸，是"蒙在虚化正文上的一层半透明纸"
+                    drawerContainerColor = if (glassOn) DrawerBg.copy(alpha = 0.78f) else DrawerBg,
                     drawerTonalElevation = 0.dp,
                     windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 ) {
                     drawerSheet()
                 }
             },
-            content = editorContent,
+            // 玻璃试点（2026-12-08）：抽屉打开时把背后正文虚化。
+            // 对应那个站点的第三条 —— 只在"打开"这段动画里算，静止时不重绘。
+            // API < 31 没有 RenderEffect，Modifier.blur 会自动降级成不模糊，能接受
+            content = {
+                Box(
+                    Modifier.then(
+                        if (ThemeModeHolder.glassEffect.value && drawerState.isOpen) {
+                            Modifier.blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
+                    editorContent()
+                }
+            },
         )
     }
 

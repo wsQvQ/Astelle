@@ -188,6 +188,7 @@ private fun SettingsRoot(
     var mode by remember { mutableStateOf(store.colorMode) }
     // 主题副标跟着全局走（主题页改完回来，这里立刻是新名字）
     val presetId by ThemeModeHolder.themePreset
+    var glass by remember { mutableStateOf(store.glassEffect) }
     var dynamic by remember { mutableStateOf(store.dynamicColor) }
     var compactDefault by remember { mutableStateOf(store.compactCardsDefault) }
     var imageQuality by remember { mutableStateOf(store.imageQuality) }
@@ -346,10 +347,16 @@ private fun SettingsRoot(
                 SettingRow(
                     icon = Icons.Outlined.Opacity,
                     title = "玻璃动效",
-                    subtitle = "菜单/浮层/悬浮工具栏的玻璃材质",
-                    onClick = { glassToast() },
+                    subtitle = "抽屉打开时，背后内容虚化（先试点这一处）",
+                    onClick = {
+                        store.glassEffect = !store.glassEffect
+                        glass = !glass
+                    },
                     trailing = {
-                        SettingsSwitch(on = false) { glassToast() }
+                        SettingsSwitch(on = glass) {
+                            store.glassEffect = !store.glassEffect
+                            glass = !glass
+                        }
                     },
                 )
                 SettingRow(
