@@ -5,11 +5,11 @@
 <h1 align="center">Astelle</h1>
 
 <p align="center">
-  Capture Ideas, Organize Knowledge
+  A native Android note-taking client
 </p>
 
 <p align="center">
-  一个纸感笔记应用：Markdown 写作，日记一天一页。
+  Capture ideas, organize knowledge.
 </p>
 
 <p align="center">
