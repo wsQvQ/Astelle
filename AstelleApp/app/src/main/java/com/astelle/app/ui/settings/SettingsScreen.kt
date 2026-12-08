@@ -84,6 +84,7 @@ import com.astelle.app.ui.theme.PRESET_BRAND
 import com.astelle.app.ui.theme.presetById
 import com.astelle.app.ui.components.AstelleSwitch
 import com.astelle.app.ui.components.GlassMenu
+import com.astelle.app.ui.components.LiquidSelect
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.BrandCurve
@@ -300,10 +301,17 @@ private fun SettingsRoot(
                     subtitle = mode.label(),
                     onClick = { modeOpen = true },
                     trailing = {
-                        ModeDropdown(mode, modeOpen, { modeOpen = it }) {
-                            store.colorMode = it
-                            mode = it
-                        }
+                        // 液态选择器（2026-12-08）：取代原来的普通下拉。
+                        // 「按钮和列表是一块液体」—— 中间拉出脖子、变细、断开
+                        LiquidSelect(
+                            label = mode.label(),
+                            options = ColorMode.entries.map { it.label() },
+                            onPick = { i ->
+                                val picked = ColorMode.entries[i]
+                                store.colorMode = picked
+                                mode = picked
+                            },
+                        )
                     },
                 )
                 SettingRow(
