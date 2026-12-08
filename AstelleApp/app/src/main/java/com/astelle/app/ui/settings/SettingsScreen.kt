@@ -295,17 +295,16 @@ private fun SettingsRoot(
             // ── 通用设置 ──
             SettingSection("通用设置") {
                 // 顺序（2026-12-07 用户定）：主题在上（新入口、更常点），颜色模式在下
-                // 自定义行（不是 SettingRow）：面板要长在这一行**下面**，
-                // 塞进 trailing 会把行撑高、标签被顶到中间（实拍过）
-                LiquidSelectRow(
+                SettingRow(
                     icon = Icons.Outlined.DarkMode,
                     title = "颜色模式",
                     subtitle = mode.label(),
-                    options = ColorMode.entries.map { it.label() },
-                    onPick = { i ->
-                        val picked = ColorMode.entries[i]
-                        store.colorMode = picked
-                        mode = picked
+                    onClick = { modeOpen = true },
+                    trailing = {
+                        ModeDropdown(mode, modeOpen, { modeOpen = it }) {
+                            store.colorMode = it
+                            mode = it
+                        }
                     },
                 )
                 SettingRow(
