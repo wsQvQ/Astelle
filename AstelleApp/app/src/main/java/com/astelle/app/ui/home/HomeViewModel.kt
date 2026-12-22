@@ -15,7 +15,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -123,16 +125,29 @@ class HomeViewModel @Inject constructor(
     init {
         // 「保存中…」悬挂兜底（2026-12-07）：persist 里任何一次未捕获异常、或被
         // cancel 在「已置 isSaving=true、还没收尾」的窗口里，顶栏就永远停在保存中。
-        // 这里每 2 秒检查一次：保存任务已经结束、但状态还挂着，就把它放下来。
+        // 保存任务已经结束、但状态还挂着，就把它放下来。
         // （不去猜是哪条异常——先让它自己恢复，真要根因再抓 logcat。）
+        //
+        // 2026-12-22：以前是 while(true)+delay(2s) 的常驻循环。它在 runTest 的虚拟时间里
+        // 每 2 秒都会排下一个任务，调度器永远不空闲，凡是构造 HomeViewModel 的单测都会卡死
+        // （advanceUntilIdle 死循环，HomeViewModelFolderTest / UndoRedoTest 全挂）。
+        // 改成只在 isSaving=true 期间轮询：isSaving 回 false 时 collectLatest 立即取消，
+        // 空闲时不再常驻定时器；真实行为不变（每 2 秒查一次，任务已结束就放下来）。
         viewModelScope.launch {
-            while (true) {
-                kotlinx.coroutines.delay(2_000)
-                val job = saveJob
-                if (_uiState.value.isSaving && (job == null || job.isCompleted)) {
-                    _uiState.update { it.copy(isSaving = false) }
+            _uiState
+                .map { it.isSaving }
+                .distinctUntilChanged()
+                .collectLatest { saving ->
+                    if (!saving) return@collectLatest
+                    while (true) {
+                        delay(SAVE_WATCHDOG_MS)
+                        val job = saveJob
+                        if (job == null || job.isCompleted) {
+                            _uiState.update { it.copy(isSaving = false) }
+                            break
+                        }
+                    }
                 }
-            }
         }
     }
 
@@ -458,5 +473,6 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val SAVE_DEBOUNCE_MS = 500L
+        const val SAVE_WATCHDOG_MS = 2_000L
     }
 }
