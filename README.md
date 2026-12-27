@@ -72,6 +72,15 @@
 
 ---
 
+## 下载
+
+- 直接下载最新版：[app-release.apk](https://github.com/wsQvQ/Astelle/releases/latest/download/app-release.apk)
+- 系统要求：Android 8.0 及以上（minSdk 26）
+- 安装包使用固定签名，后续版本可以直接覆盖升级，数据不受影响
+- 历史版本在 [Releases](https://github.com/wsQvQ/Astelle/releases) 里
+
+---
+
 ## 构建
 
 ```bash
@@ -88,4 +97,4 @@ Kotlin · Jetpack Compose · Room · Hilt · Markwon · Coil
 
 ## 许可
 
-个人项目，暂无开源协议。代码可读、可参考，请勿直接商用。
+本项目以 [MIT 协议](LICENSE) 开源。
