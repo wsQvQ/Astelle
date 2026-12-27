@@ -62,6 +62,7 @@ import com.astelle.app.domain.model.DiarySummary
 import com.astelle.app.ui.settings.QuietIconBtn
 import com.astelle.app.ui.theme.Accent
 import com.astelle.app.ui.theme.AccentBright
+import com.astelle.app.ui.theme.AccentFill
 import com.astelle.app.ui.theme.AccentMist
 import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.CenteredLineHeight
@@ -71,7 +72,6 @@ import com.astelle.app.ui.theme.Ink
 import com.astelle.app.ui.theme.InkSoft
 import com.astelle.app.ui.theme.LocalAstelleColors
 import com.astelle.app.ui.theme.Muted
-import com.astelle.app.ui.theme.OnAccentBright
 import com.astelle.app.ui.theme.Paper
 import com.astelle.app.ui.theme.PaperWarm
 import java.time.LocalDate
@@ -612,7 +612,7 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 18.dp)
             .height(46.dp)
             .clip(RoundedCornerShape(23.dp))
-            .background(AccentBright)
+            .background(AccentFill)
             .border(1.dp, AccentBright, RoundedCornerShape(23.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
@@ -623,7 +623,7 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             if (hasToday) "继续写今天" else "写今天",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = OnAccentBright,
+            color = AccentBright,
         )
     }
 }

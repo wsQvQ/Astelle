@@ -104,10 +104,10 @@ fun AstelleSwitch(
             Modifier
                 .fillMaxSize()
                 .clip(shape)
-                .background(lerp(colors.paperWarm, colors.accentMist, progress.value))
+                .background(lerp(colors.paperWarm, colors.accentFill, progress.value))
                 .border(
                     1.dp,
-                    lerp(colors.divider, colors.accentBright.copy(alpha = 0.35f), progress.value),
+                    lerp(colors.divider, colors.accentBright.copy(alpha = 0.45f), progress.value),
                     shape,
                 )
         )

@@ -107,6 +107,7 @@ import com.astelle.app.ui.navigation.AstelleDestination
 // 色板统一取自 ui/theme —— 本文件不再自己抄一份
 import com.astelle.app.ui.theme.Accent
 import com.astelle.app.ui.theme.AccentBright
+import com.astelle.app.ui.theme.AccentFill
 import com.astelle.app.ui.theme.AccentMist
 import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.Danger
@@ -119,7 +120,6 @@ import com.astelle.app.ui.theme.Ink
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.InkSoft
 import com.astelle.app.ui.theme.Muted
-import com.astelle.app.ui.theme.OnAccentBright
 import com.astelle.app.ui.theme.Paper
 import com.astelle.app.ui.theme.PaperWarm
 import com.astelle.app.ui.theme.SurfaceFloat
@@ -553,14 +553,15 @@ internal fun DrawerSheet(
                                 // 不会顶到边框；曲率跟着同心走（外 10 − 内缩 4 = 6）
                                 .padding(end = 5.dp, top = 4.dp, bottom = 4.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(AccentBright)
+                                .background(AccentFill)
+                                .border(1.dp, AccentBright, RoundedCornerShape(6.dp))
                                 .clickable(interactionSource = inputInteraction, indication = null) {
                                     submitCategory()
                                 }
                                 .padding(horizontal = 10.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("新建", fontSize = 11.sp, color = OnAccentBright, fontWeight = FontWeight.Medium)
+                            Text("新建", fontSize = 11.sp, color = AccentBright, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -730,7 +731,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(999.dp))
             .background(
                 when {
-                    selected -> AccentBright
+                    selected -> AccentFill
                     pressed -> AccentMist
                     else -> Paper.copy(alpha = 0.7f)
                 }
@@ -752,7 +753,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
             color = when {
-                selected -> OnAccentBright
+                selected -> AccentBright
                 active -> Accent
                 else -> Muted
             },
