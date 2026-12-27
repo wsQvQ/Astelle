@@ -92,22 +92,6 @@ val Accent: Color
         ?: if (paletteDark.value) Color(0xFFE0913F) else Color(0xFFB4651B)
 
 /**
- * 亮橙（2026-12-28）：`#FA8E2E`，只做高亮件的**描边 / 文字 / 图标**（配 [AccentFill] 填充）。
- * 用在：选中的筛选胶囊、已勾选圈、进度环、「继续写今天」主按钮、新建圆钮、开关、保存指示灯。
- *
- * ⚠️ 它在纸底上对比度只有 2.2:1、压在 [AccentFill] 上只有 1.6:1，所以**只用在被选中/可点的高亮件**
- * （字号 ≥11.5sp Medium 且有大块色面可辨）；正文、链接、光标、普通描边仍走 [Accent]（4.0:1）。
- */
-val AccentBright: Color
-    get() = dynamicOverride.value?.accentBright
-        ?: Color(0xFFFA8E2E)
-
-/** 亮橙的填充色（2026-12-28）：`#F1D2AE` 暖杏底，和 [AccentBright] 成对使用 —— 杏底橙字/橙边 */
-val AccentFill: Color
-    get() = dynamicOverride.value?.accentFill
-        ?: Color(0xFFF1D2AE)
-
-/**
  * 主强调的浅底 = [Accent] 叠 8% 到 [Paper] 上。**不要手挑这个值** ——
  * 用 alpha 推导的理由是**颜色只有一个来源**：以后调 [Accent]（或动态取色换了它），
  * 所有浅底自动跟着走。

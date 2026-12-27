@@ -107,8 +107,6 @@ import com.astelle.app.domain.model.Todo
 import com.astelle.app.ui.components.GlassMenu
 import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.theme.Accent
-import com.astelle.app.ui.theme.AccentBright
-import com.astelle.app.ui.theme.AccentFill
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.Divider
 import com.astelle.app.ui.theme.Ghost
@@ -118,6 +116,7 @@ import com.astelle.app.ui.theme.LocalAstelleColors
 import com.astelle.app.ui.theme.Muted
 import com.astelle.app.ui.theme.Paper
 import com.astelle.app.ui.theme.PaperWarm
+import com.astelle.app.ui.theme.PressGlow
 import com.astelle.app.ui.theme.SurfaceFloat
 import java.time.Instant
 import java.time.LocalDate
@@ -463,10 +462,10 @@ private fun FilterChip(label: String, count: Int, selected: Boolean, onClick: ()
         Modifier
             .pressScale(interaction)
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) AccentFill else Color.Transparent)
+            .background(if (selected) colors.accentMist else Color.Transparent)
             .border(
                 1.dp,
-                if (selected) AccentBright else colors.divider,
+                if (selected) Accent else colors.divider,
                 RoundedCornerShape(999.dp),
             )
             .clickableNoRipple(interaction, onClick)
@@ -475,14 +474,13 @@ private fun FilterChip(label: String, count: Int, selected: Boolean, onClick: ()
         Text(
             "$label $count",
             fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) AccentBright else colors.inkSoft,
+            color = if (selected) Accent else colors.inkSoft,
             style = TextStyle(letterSpacing = 0.12.sp, lineHeightStyle = CenteredLineHeight),
         )
     }
 }
 
-/** 勾选圈：未勾=描边圆 · 勾了=暖杏填充 + 亮橙描边打勾 · 母项带子=进度环 */
+/** 勾选圈：未勾=描边圆 · 勾了=Accent 填充打勾 · 母项带子=进度环 */
 @Composable
 private fun TaskCheckbox(done: Boolean, progress: Pair<Int, Int>?, small: Boolean) {
     val colors = LocalAstelleColors.current
@@ -492,22 +490,17 @@ private fun TaskCheckbox(done: Boolean, progress: Pair<Int, Int>?, small: Boolea
         val r = this.size.minDimension / 2f - stroke.toPx() / 2f
         when {
             done -> {
-                drawCircle(color = AccentFill, radius = r + stroke.toPx() / 2f)
-                drawCircle(
-                    color = AccentBright,
-                    radius = r + stroke.toPx() / 2f,
-                    style = Stroke(width = stroke.toPx()),
-                )
+                drawCircle(color = Accent, radius = r + stroke.toPx() / 2f)
                 val a = r * 0.52f
                 drawLine(
-                    color = AccentBright,
+                    color = colors.paper,
                     start = Offset(size.width / 2f - a, size.height / 2f + a * 0.12f),
                     end = Offset(size.width / 2f - a * 0.18f, size.height / 2f + a * 0.85f),
                     strokeWidth = stroke.toPx() * 1.25f,
                     cap = StrokeCap.Round,
                 )
                 drawLine(
-                    color = AccentBright,
+                    color = colors.paper,
                     start = Offset(size.width / 2f - a * 0.18f, size.height / 2f + a * 0.85f),
                     end = Offset(size.width / 2f + a * 1.05f, size.height / 2f - a * 0.72f),
                     strokeWidth = stroke.toPx() * 1.25f,
@@ -523,7 +516,7 @@ private fun TaskCheckbox(done: Boolean, progress: Pair<Int, Int>?, small: Boolea
                 )
                 if (doneN > 0) {
                     drawArc(
-                        color = AccentBright,
+                        color = Accent,
                         startAngle = -90f,
                         sweepAngle = 360f * doneN / total,
                         useCenter = false,
@@ -1011,7 +1004,7 @@ private fun TaskPill(
                 .fillMaxWidth(0.5f)
                 .height(38.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(colors.accentFill),
+                .background(colors.accentMist),
         )
         Row(Modifier.fillMaxSize()) {
             PillSegment("待办", todoCount, pane == TaskPane.TODO, Modifier.weight(1f)) { onPane(TaskPane.TODO) }
@@ -1041,14 +1034,14 @@ private fun PillSegment(
                 label,
                 fontSize = 13.5.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (active) colors.accentBright else colors.muted,
+                color = if (active) Accent else colors.muted,
                 style = TextStyle(letterSpacing = 0.12.sp, lineHeightStyle = CenteredLineHeight),
             )
             Spacer(Modifier.width(7.dp))
             Text(
                 count.toString(),
                 fontSize = 12.sp,
-                color = if (active) colors.accentBright else colors.muted,
+                color = if (active) Accent else colors.muted,
                 style = TextStyle(lineHeightStyle = CenteredLineHeight),
             )
         }
@@ -1057,6 +1050,7 @@ private fun PillSegment(
 
 @Composable
 private fun Ball(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalAstelleColors.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
@@ -1064,12 +1058,12 @@ private fun Ball(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .pressScale(interaction, pressedScale = 0.92f)
             .size(48.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(if (pressed) AccentFill.copy(alpha = 0.8f) else AccentFill)
-            .border(1.dp, AccentBright, RoundedCornerShape(999.dp))
+            .background(if (pressed) PressGlow else colors.paper)
+            .border(1.dp, colors.divider, RoundedCornerShape(999.dp))
             .clickableNoRipple(interaction, onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.Add, "新建", tint = AccentBright, modifier = Modifier.size(20.dp))
+        Icon(Icons.Outlined.Add, "新建", tint = Accent, modifier = Modifier.size(20.dp))
     }
 }
 
