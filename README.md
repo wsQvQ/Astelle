@@ -89,7 +89,7 @@ cd Astelle/AstelleApp
 ./gradlew assembleDebug
 ```
 
-需要 JDK 17 与 Android SDK 36。
+需要 JDK 21（Android Studio 自带的 JBR 即可）与 Android SDK 36。
 
 ## 技术栈
 
