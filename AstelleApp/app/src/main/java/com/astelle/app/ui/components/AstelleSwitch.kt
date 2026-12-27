@@ -107,7 +107,7 @@ fun AstelleSwitch(
                 .background(lerp(colors.paperWarm, colors.accentMist, progress.value))
                 .border(
                     1.dp,
-                    lerp(colors.divider, colors.accent.copy(alpha = 0.35f), progress.value),
+                    lerp(colors.divider, colors.accentBright.copy(alpha = 0.35f), progress.value),
                     shape,
                 )
         )
@@ -126,7 +126,7 @@ fun AstelleSwitch(
                     this.shape = shape
                     clip = true
                 }
-                .background(lerp(colors.paper, colors.accent, progress.value))
+                .background(lerp(colors.paper, colors.accentBright, progress.value))
                 .border(1.dp, colors.divider.copy(alpha = 1f - progress.value), shape)
         )
     }

@@ -144,6 +144,7 @@ import com.astelle.app.ui.navigation.AstelleDestination
 // 色板统一取自 ui/theme —— 本文件不再自己抄一份
 import androidx.compose.ui.text.TextStyle
 import com.astelle.app.ui.theme.Accent
+import com.astelle.app.ui.theme.AccentBright
 import com.astelle.app.ui.theme.AccentMist
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.Danger
@@ -1052,7 +1053,7 @@ private fun SavePill(isDirty: Boolean, isSaving: Boolean) {
     val bg = if (saved) AccentMist else Color.Transparent
     val border = if (saved) Color.Transparent else Divider
     val text = if (saved) SavedText else Muted
-    val led = if (saved) Accent else Color(0xFFC4B8A6)
+    val led = if (saved) AccentBright else Color(0xFFC4B8A6)
     val label = when {
         isSaving && isDirty -> "保存中…"
         saved -> "已保存"

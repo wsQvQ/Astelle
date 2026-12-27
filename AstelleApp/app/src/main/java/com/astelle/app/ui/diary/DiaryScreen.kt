@@ -61,6 +61,7 @@ import com.astelle.app.domain.model.DiaryMood
 import com.astelle.app.domain.model.DiarySummary
 import com.astelle.app.ui.settings.QuietIconBtn
 import com.astelle.app.ui.theme.Accent
+import com.astelle.app.ui.theme.AccentBright
 import com.astelle.app.ui.theme.AccentMist
 import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.CenteredLineHeight
@@ -70,6 +71,7 @@ import com.astelle.app.ui.theme.Ink
 import com.astelle.app.ui.theme.InkSoft
 import com.astelle.app.ui.theme.LocalAstelleColors
 import com.astelle.app.ui.theme.Muted
+import com.astelle.app.ui.theme.OnAccentBright
 import com.astelle.app.ui.theme.Paper
 import com.astelle.app.ui.theme.PaperWarm
 import java.time.LocalDate
@@ -356,7 +358,7 @@ private fun YearStrip(month: YearMonth) {
                     .weight(1f)
                     .height(5.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(if (isCurrent) Accent.copy(alpha = 0.85f) else Divider),
+                    .background(if (isCurrent) AccentBright else Divider),
             )
         }
     }
@@ -610,7 +612,8 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 18.dp)
             .height(46.dp)
             .clip(RoundedCornerShape(23.dp))
-            .border(1.dp, Accent, RoundedCornerShape(23.dp))
+            .background(AccentBright)
+            .border(1.dp, AccentBright, RoundedCornerShape(23.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -620,7 +623,7 @@ private fun TodayCta(hasToday: Boolean, onClick: () -> Unit) {
             if (hasToday) "继续写今天" else "写今天",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = Accent,
+            color = OnAccentBright,
         )
     }
 }
@@ -744,7 +747,7 @@ private fun DiaryListEmpty(
                     for (col in 0 until cols) {
                         val filled = (row * cols + col) % 5 == 0
                         drawCircle(
-                            color = if (filled) Accent.copy(alpha = 0.55f) else Divider,
+                            color = if (filled) AccentBright.copy(alpha = 0.55f) else Divider,
                             radius = r,
                             center = Offset(gapX * (col + 0.5f), gapY * (row + 0.5f)),
                         )

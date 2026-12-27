@@ -37,6 +37,8 @@ data class ThemePreset(
             muted = lerp(k, p, 0.42f),
             ghost = lerp(k, p, 0.62f),
             accent = a,
+            accentBright = a,
+            onAccentBright = p,
             accentMist = lerp(p, a, if (dark) 0.14f else 0.08f),
             surfaceFloat = if (dark) lerp(p, k, 0.06f) else lerp(p, Color.White, 0.55f),
             dangerBg = lerp(p, Danger, if (dark) 0.18f else 0.10f),

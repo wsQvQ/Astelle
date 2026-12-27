@@ -92,6 +92,21 @@ val Accent: Color
         ?: if (paletteDark.value) Color(0xFFE0913F) else Color(0xFFB4651B)
 
 /**
+ * 亮橙（2026-12-28）：与新图标同款的主橙 `#F98411`，只用于**实心色面** ——
+ * 选中的筛选胶囊、已勾选圈、进度环、「继续写今天」主按钮、新建圆钮、开关滑块、保存指示灯。
+ *
+ * ⚠️ 它压在纸上只有 2.3:1 对比度，**不能拿来写小字或描细线**：
+ * 文字 / 链接 / 光标 / 描边仍用 [Accent]（4.0:1）；压在亮橙上的字和图标用 [OnAccentBright]。
+ */
+val AccentBright: Color
+    get() = dynamicOverride.value?.accentBright
+        ?: Color(0xFFF98411)
+
+/** 压在 [AccentBright] 上的墨色（对比度约 6.3:1）—— 深色模式同样是深墨，不跟随 Ink 翻白 */
+val OnAccentBright: Color
+    get() = dynamicOverride.value?.onAccentBright ?: Color(0xFF2A1A0A)
+
+/**
  * 主强调的浅底 = [Accent] 叠 8% 到 [Paper] 上。**不要手挑这个值** ——
  * 用 alpha 推导的理由是**颜色只有一个来源**：以后调 [Accent]（或动态取色换了它），
  * 所有浅底自动跟着走。

@@ -106,6 +106,7 @@ import com.astelle.app.ui.components.MenuRow
 import com.astelle.app.ui.navigation.AstelleDestination
 // 色板统一取自 ui/theme —— 本文件不再自己抄一份
 import com.astelle.app.ui.theme.Accent
+import com.astelle.app.ui.theme.AccentBright
 import com.astelle.app.ui.theme.AccentMist
 import com.astelle.app.ui.theme.BrandCurve
 import com.astelle.app.ui.theme.Danger
@@ -118,6 +119,7 @@ import com.astelle.app.ui.theme.Ink
 import com.astelle.app.ui.theme.CenteredLineHeight
 import com.astelle.app.ui.theme.InkSoft
 import com.astelle.app.ui.theme.Muted
+import com.astelle.app.ui.theme.OnAccentBright
 import com.astelle.app.ui.theme.Paper
 import com.astelle.app.ui.theme.PaperWarm
 import com.astelle.app.ui.theme.SurfaceFloat
@@ -302,7 +304,7 @@ internal fun DrawerSheet(
                             .width(40.dp)
                             .height(7.dp)
                             .clip(RoundedCornerShape(99.dp))
-                            .background(Accent.copy(alpha = 0.8f)),
+                            .background(AccentBright),
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -551,14 +553,14 @@ internal fun DrawerSheet(
                                 // 不会顶到边框；曲率跟着同心走（外 10 − 内缩 4 = 6）
                                 .padding(end = 5.dp, top = 4.dp, bottom = 4.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Accent)
+                                .background(AccentBright)
                                 .clickable(interactionSource = inputInteraction, indication = null) {
                                     submitCategory()
                                 }
                                 .padding(horizontal = 10.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("新建", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("新建", fontSize = 11.sp, color = OnAccentBright, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -726,10 +728,20 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (active) AccentMist else Paper.copy(alpha = 0.7f))
+            .background(
+                when {
+                    selected -> AccentBright
+                    pressed -> AccentMist
+                    else -> Paper.copy(alpha = 0.7f)
+                }
+            )
             .border(
                 width = 1.dp,
-                color = if (active) Accent.copy(alpha = 0.35f) else Divider.copy(alpha = 0.8f),
+                color = when {
+                    selected -> AccentBright
+                    active -> Accent.copy(alpha = 0.35f)
+                    else -> Divider.copy(alpha = 0.8f)
+                },
                 shape = RoundedCornerShape(999.dp),
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -739,7 +751,11 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             text,
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-            color = if (active) Accent else Muted,
+            color = when {
+                selected -> OnAccentBright
+                active -> Accent
+                else -> Muted
+            },
             style = TextStyle(lineHeightStyle = CenteredLineHeight),
         )
     }
